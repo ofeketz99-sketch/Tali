@@ -298,10 +298,15 @@ export function createHome({ el, store, api }) {
     for (const g of list.slice(0, LIMIT)) {
       const row = document.createElement('div');
       row.className = 'hc-ghost';
-      row.innerHTML = `<span class="hc-text"></span><small></small><button type="button" class="hc-create" data-tip="יצירת המסמך">${icon('filePlus', 14)}</button>`;
+      // 12.8: כל השורה יוצרת ופותחת את המסמך, כמו לחיצה על קישור רפאים בעורך (עד 12.7 רק הכפתור הקטן, והשם לא הגיב)
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      row.innerHTML = `<span class="hc-text"></span><small></small><span class="hc-create" aria-hidden="true">${icon('filePlus', 14)}</span>`;
       row.querySelector('.hc-text').textContent = g.name;
+      row.dataset.tip = 'יצירת המסמך ופתיחתו';
       row.querySelector('small').textContent = g.count > 1 ? `${g.count} קישורים` : 'קישור אחד';
-      row.querySelector('.hc-create').addEventListener('click', () => api.createGhost(g.name));
+      row.addEventListener('click', () => api.createGhost(g.name));
+      row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); api.createGhost(g.name); } });
       body.append(row);
     }
     if (list.length > LIMIT) more(body, `כל מסמכי הרפאים (${list.length})`, () => api.showGhosts());

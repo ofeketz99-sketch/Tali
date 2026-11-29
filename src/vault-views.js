@@ -592,7 +592,12 @@ export function openGhosts({ index, onOpenNote, onCreate }) {
     sum.innerHTML = `<span class="vd-name"></span><span class="vd-count"></span><button type="button" class="vd-action">${icon('filePlus', 14)}<span>יצירה</span></button>`;
     sum.querySelector('.vd-name').textContent = g.name;
     sum.querySelector('.vd-count').textContent = `מקושרת מ־${plural(g.sources.length, 'מסמך אחד', 'מסמכים')}`;
-    sum.querySelector('.vd-action').addEventListener('click', (e) => { e.preventDefault(); body.closest('dialog').close(); onCreate(g.name); });
+    const create = (e) => { e.preventDefault(); e.stopPropagation(); body.closest('dialog').close(); onCreate(g.name); };
+    sum.querySelector('.vd-action').addEventListener('click', create);
+    // 12.8: לחיצה על השם יוצרת ופותחת, כמו קישור רפאים; לחיצה על שאר השורה מציגה מאיפה מקשרים
+    const name = sum.querySelector('.vd-name');
+    name.dataset.tip = 'יצירת המסמך ופתיחתו';
+    name.addEventListener('click', create);
     row.append(sum);
     const ul = document.createElement('ul');
     for (const s of g.sources) {

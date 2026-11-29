@@ -3126,3 +3126,13 @@ body:has(> .tb-menu:not(.from-bubble), > .cm-layer) .tb-bubble { visibility: hid
 #settings .hc-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 #settings .heading-reset { border: 1px solid var(--border); border-radius: 7px; padding: 4px 10px; background: var(--panel-bg); color: var(--muted); font: 12px var(--font-ui); cursor: pointer; }
 #settings .heading-reset:hover { color: var(--text); border-color: var(--accent-line); }
+
+/* 12.8: שם של מסמך רפאים לחיץ (מסך הבית וחלון מסמכי הרפאים): יוצר ופותח */
+.hc-ghost { cursor: pointer; }
+.hc-ghost .hc-text { color: var(--muted); text-decoration: underline dashed var(--faint); text-underline-offset: 3px; }
+.hc-ghost:hover .hc-text, .hc-ghost:focus-visible .hc-text { color: var(--accent-strong); }
+.hc-ghost:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hc-ghost .hc-create { display: inline-grid; place-items: center; color: var(--faint); }
+.hc-ghost:hover .hc-create { color: var(--accent); }
+.ghost-row .vd-name { cursor: pointer; }
+.ghost-row .vd-name:hover { color: var(--accent-strong); }
