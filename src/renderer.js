@@ -134,6 +134,8 @@ const state = {
   tree: [],
   currentPath: null,
   selectedDir: null,
+  selectedPaths: new Set(),
+  selectionAnchor: null,
   collapsed: new Set(),
   opening: null, // תיקייה שנפתחה עכשיו (לאנימציה)
   back: [],     // היסטוריית ניווט אחורה
@@ -1414,6 +1416,35 @@ const fileIconHtml = (p, size = 14) => {
   return c.color ? svg.replace('<svg ', `<svg style="color: var(--flag-${c.color})" `) : svg;
 };
 
+function paintTreeSelection() {
+  for (const row of $('tree').querySelectorAll('.node.file')) {
+    const selected = state.selectedPaths.has(row.dataset.path);
+    row.classList.toggle('selected', selected);
+    row.querySelector('.tree-select')?.setAttribute('aria-pressed', String(selected));
+  }
+}
+function clearTreeSelection() {
+  if (!state.selectedPaths.size) return;
+  state.selectedPaths.clear();
+  state.selectionAnchor = null;
+  paintTreeSelection();
+}
+function selectTreeFile(path, mode) {
+  const paths = [...$('tree').querySelectorAll('.node.file')].map((r) => r.dataset.path);
+  if (mode === 'range') {
+    const start = paths.indexOf(state.selectionAnchor || path);
+    const end = paths.indexOf(path);
+    if (start >= 0 && end >= 0) {
+      state.selectedPaths = new Set(paths.slice(Math.min(start, end), Math.max(start, end) + 1));
+    }
+  } else {
+    if (state.selectedPaths.has(path)) state.selectedPaths.delete(path);
+    else state.selectedPaths.add(path);
+    state.selectionAnchor = path;
+  }
+  paintTreeSelection();
+  if (state.selectedPaths.size) setStatus(`${state.selectedPaths.size} מסמכים נבחרו · אפשר להעביר או למחוק מהתפריט הימני`);
+}
 function drawTree() {
   // בזמן חיפוש העץ מוצג מסונן (drawSearch), גם כשמשהו אחר מבקש לצייר אותו מחדש
   const q = $('search').value.trim();
@@ -1425,8 +1456,10 @@ function drawTree() {
     onReorder: reorderNode,
     onStep: stepItem,
     activePath: state.currentPath,
+    selectedPaths: state.selectedPaths,
+    onSelectFile: selectTreeFile,
     collapsed: state.collapsed,
-    onOpen: openNote,
+    onOpen: (p, opts) => { clearTreeSelection(); return openNote(p, opts); },
     onSelectDir: (p) => { state.selectedDir = p; },
     opening: state.opening,
     onToggleDir: (p) => {
@@ -1437,7 +1470,7 @@ function drawTree() {
       state.opening = null;
     },
     onContext: showContextMenu,
-    onDelete: deleteNode,
+    onDelete: (n) => state.selectedPaths.size > 1 && state.selectedPaths.has(n.path) ? deleteSelectedFiles() : deleteNode(n),
     onMove: moveNode,
     root: state.root,
     flagOf: (p) => state.flags.get(p) || null,
@@ -1448,10 +1481,57 @@ function drawTree() {
   }
 }
 
+// Update the visible tree immediately, then reconcile it with disk in refreshTree.
+let treeRefreshSeq = 0;
+function previewTreeMove(from, to) {
+  treeRefreshSeq++;
+  const take = (nodes) => {
+    const i = nodes.findIndex((n) => n.path === from);
+    if (i >= 0) return nodes.splice(i, 1)[0];
+    for (const n of nodes) if (n.type === 'dir') { const found = take(n.children); if (found) return found; }
+    return null;
+  };
+  const node = take(state.tree);
+  if (!node) return;
+  const remap = (n) => {
+    n.path = to + n.path.slice(from.length);
+    n.name = baseOf(n.path);
+    if (n.type === 'dir') n.children.forEach(remap);
+  };
+  remap(node);
+  const dest = dirname(to);
+  const find = (nodes) => {
+    if (dest === state.root) return nodes;
+    for (const n of nodes) if (n.type === 'dir') { if (n.path === dest) return n.children; const children = find(n.children); if (children) return children; }
+    return null;
+  };
+  (find(state.tree) || state.tree).push(node);
+  drawTree();
+}
+function previewTreeFile(file) {
+  treeRefreshSeq++;
+  const dir = dirname(file);
+  const find = (nodes) => {
+    if (dir === state.root) return nodes;
+    for (const n of nodes) if (n.type === 'dir') { if (n.path === dir) return n.children; const children = find(n.children); if (children) return children; }
+    return null;
+  };
+  const siblings = find(state.tree);
+  if (siblings && !siblings.some((n) => n.path === file)) {
+    siblings.push({ path: file, name: baseOf(file), type: 'file', ...(isCanvas(file) ? { kind: 'canvas' } : {}) });
+    drawTree();
+  }
+}
 async function refreshTree() {
+  const seq = ++treeRefreshSeq;
   const r = await window.api.tree();
+  if (seq !== treeRefreshSeq) return;
   state.tree = r.tree;
   state.attachments = r.attachments || [];
+  const present = new Set();
+  const walk = (nodes) => nodes.forEach((n) => { if (n.type === 'file') present.add(n.path); else walk(n.children); });
+  walk(state.tree);
+  state.selectedPaths = new Set([...state.selectedPaths].filter((p) => present.has(p)));
   notesCache = null;
   drawTree();
   refreshFlags();
@@ -1640,13 +1720,15 @@ async function renderCanvasPreview(el, p) {
 // 11.0: כמו מסמך רגיל, נפתח מיד בשם "ללא שם" והשם נקבע ביציאה ממנו (nameOnLeave)
 async function newCanvas({ dir: chosen } = {}) {
   if (!state.root) return;
+  const name = await ask('שם הקנבס החדש:', '', { okText: 'יצירת קנבס' });
+  if (!name) return;
   try {
     const dir = await noteTargetDir(chosen);
-    const file = await createUntitled((name) => window.api.createCanvas(dir, name));
-    if (!file) return;
-    await refreshTree();
-    // יצירה מהכפתור היא תמיד כרטיסייה חדשה, גם כשפתק אחר פתוח כרגע.
+    const file = await window.api.createCanvas(dir, name);
+    previewTreeFile(file);
+    // פתיחה לפני סריקה מחדש של כל הכספת: הכרטיסייה החדשה מופיעה מיד.
     await openNote(file, { newTab: true });
+    void refreshTree();
   } catch (err) { setStatus(err.message); }
 }
 
@@ -1748,6 +1830,8 @@ async function enterRoot(r) {
   state.dirty = false;
   pageOverlay.setEnabled(false);
   state.selectedDir = null;
+  state.selectedPaths.clear();
+  state.selectionAnchor = null;
   state.back = [];
   state.forward = [];
   updateNavButtons();
@@ -1783,11 +1867,15 @@ async function renameNode(node, preset) {
   if (!node) return;
   // 11.5: המסמך הפתוח (לא קנבס): עריכה במקום, על שורת הכותרת
   if (preset == null && node.path === state.currentPath && !state.canvas && !$('docTitle').hidden) { startTitleEdit(); return; }
-  const current = node.name.replace(/\.md$/i, '');
+  const current = node.name.replace(/\.(md|canvas)$/i, '');
   const name = preset ?? await ask('שם חדש:', current);
   if (!name || name === current) return;
   try {
     await flushSave();
+    const clean = name.replace(/[\\/:*?"<>|]/g, '').trim();
+    const ext = /\.canvas$/i.test(node.path) ? '.canvas' : /\.md$/i.test(node.path) ? '.md' : '';
+    const previewName = ext && !clean.toLowerCase().endsWith(ext) ? clean + ext : clean;
+    if (previewName) previewTreeMove(node.path, dirname(node.path) + sepOf() + previewName);
     const { to, changed } = await window.api.rename(node.path, name);
     // גם מסמכים בתוך תיקייה ששמה השתנה מקבלים את הנתיב החדש (עד 5.2 המסמך הפתוח נסגר)
     const swap = (p) => (p === node.path ? to : p.startsWith(node.path + '\\') || p.startsWith(node.path + '/') ? to + p.slice(node.path.length) : p);
@@ -1802,13 +1890,13 @@ async function renameNode(node, preset) {
     if (state.currentPath && changed.includes(state.currentPath)) {
       await reloadFromDisk();
     }
-    await refreshTree();
+    void refreshTree();
     if (!state.currentPath) showEmpty();
     else { setStatus(prettyPath(state.currentPath)); updateDocTitle(); }
     const others = changed.filter((p) => p !== to).length;
     if (others) setStatus(`הקישורים עודכנו ב־${others} מסמכים`);
     return to;
-  } catch (err) { setStatus(err.message); }
+  } catch (err) { void refreshTree(); setStatus(err.message); }
 }
 
 async function deleteNode(node) {
@@ -1875,6 +1963,7 @@ async function moveNode(src, destDir) {
   if (src.slice(0, sepIdx) === destDir) return; // כבר שם
   try {
     await flushSave();
+    previewTreeMove(src, destDir + sepOf() + baseOf(src));
     const { to, changed } = await window.api.move(src, destDir);
     const swap = (p) => (p === src ? to : p.startsWith(src + '\\') || p.startsWith(src + '/') ? to + p.slice(src.length) : p);
     state.back = state.back.map(swap);
@@ -1892,10 +1981,11 @@ async function moveNode(src, destDir) {
     }
     state.collapsed.delete(destDir);
     saveCollapsed();
-    await refreshTree();
+    void refreshTree();
     const others = changed.filter((p) => p !== state.currentPath).length;
     setStatus(`הועבר אל ${destDir === state.root ? 'התיקייה הראשית' : prettyPath(destDir)}` + (others ? ` · הקישורים עודכנו ב־${others} מסמכים` : ''));
-  } catch (err) { setStatus(err.message); }
+    return to;
+  } catch (err) { void refreshTree(); setStatus(err.message); return null; }
 }
 
 // ===== ארכיון (src/archive.js) =====
@@ -2188,7 +2278,42 @@ function fileItems(node) {
   const notForCanvas = new Set(['קישור לפתקים אחרים…', 'דגל', 'ייצוא', 'העברת הכותרת למאפיינים']);
   return canvasFile ? items.filter((it) => it === 'sep' || !notForCanvas.has(it.label)) : items;
 }
+async function deleteSelectedFiles() {
+  const paths = [...state.selectedPaths];
+  if (paths.length < 2) return;
+  const ok = await ask(`למחוק ${paths.length} מסמכים? (עוברים לסל המחזור)`, '', { confirmOnly: true, okText: 'מחיקה' });
+  if (!ok) return;
+  const removed = [];
+  try {
+    await flushSave();
+    for (const path of paths) {
+      await window.api.remove(path);
+      removed.push(path);
+      meta.drop(path);
+      remapUntitled((p) => p === path ? null : p);
+    }
+    setStatus(`${removed.length} מסמכים הועברו לסל המחזור`);
+  } catch (err) { setStatus(`${removed.length} מסמכים נמחקו; השאר לא נמחקו: ${err.message}`); }
+  finally {
+    const gone = new Set(removed);
+    state.back = state.back.filter((p) => !gone.has(p));
+    state.forward = state.forward.filter((p) => !gone.has(p));
+    state.recent = state.recent.filter((p) => !gone.has(p));
+    if (gone.has(state.currentPath)) { state.currentPath = null; state.dirty = false; }
+    clearTreeSelection();
+    if (gone.size) await tabs.drop((p) => gone.has(p));
+    void refreshTree();
+  }
+}
 function showContextMenu(node, x, y, before = []) {
+  if (node.type === 'file' && state.selectedPaths.has(node.path) && state.selectedPaths.size > 1 && !before.length) {
+    const paths = [...state.selectedPaths];
+    openContextMenu(x, y, [
+      { label: `העברת ${paths.length} מסמכים לתיקייה…`, icon: 'moveToFolder', run: () => moveToFolder(paths[0], paths) },
+      { label: `מחיקת ${paths.length} מסמכים (לסל המחזור)`, icon: 'trash', danger: true, run: deleteSelectedFiles },
+    ]);
+    return;
+  }
   const items = [...before];
   if (node.type === 'file') items.push(...fileItems(node));
   else items.push(
@@ -2426,9 +2551,10 @@ async function newNote(presetName, { dir: chosen } = {}) {
       file = await createUntitled((name) => window.api.createNote(dir, name));
       if (!file) return;
     }
-    await refreshTree();
+    previewTreeFile(file);
     // מסמך חדש לא מחליף את הכרטיסייה שממנה המשתמש יצר אותו.
     await openNote(file, { newTab: true });
+    void refreshTree();
     editorApi.editor.commands.focus();
   } catch (err) { setStatus(err.message); }
 }
@@ -2515,12 +2641,33 @@ async function nameOnLeave(next, p = state.currentPath) {
       return { removed: p };
     }
     // רק אחרי תשובה (גם "להשאיר"): אם האפליקציה נסגרה באמצע, השאלה תחזור ביציאה הבאה
-    setUntitled(p, false);
     const clean = (name || '').trim();
     if (clean && clean !== noteName(p)) {
       const to = await renameNode({ path: p, name: noteName(p) + (canvas ? '.canvas' : '.md') }, clean);
-      if (to) return { renamed: to };
+      if (to) {
+        setUntitled(p, false);
+        // In a newly named document the first H1 represents the document title.
+        // Keep it in step with the file name chosen in the naming dialog.
+        if (!canvas) {
+          const updated = text.replace(/^(\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n)?([ \t\r\n]*# )[^\r\n]+/, (_all, front = '', heading = '') => front + heading + clean);
+          if (updated !== text) {
+            try {
+              const mtime = await window.api.write(to, updated, await window.api.mtime(to));
+              if (state.currentPath === to) {
+                state.mtime = mtime;
+                state.diskText = updated;
+                editorApi.setMarkdown(updated);
+              }
+            } catch (err) {
+              setStatus('השם נשמר אך עדכון הכותרת נכשל: ' + err.message);
+            }
+          }
+        }
+        return { renamed: to };
+      }
+      return null; // שינוי השם נכשל: נבקש שוב ביציאה הבאה
     }
+    setUntitled(p, false);
     return null;
   } finally { naming = false; }
 }
@@ -2581,9 +2728,10 @@ async function newNoteFromTemplate({ dir } = {}) {
     const file = needsName ? await window.api.createNote(target, name, fill(name))
       : await createUntitled((n) => window.api.createNote(target, n, fill(n)));
     if (!file) return;
-    await refreshTree();
+    previewTreeFile(file);
     // גם מסמך מתבנית נפתח ליד הכרטיסייה הנוכחית, כמו כל מסמך חדש.
     await openNote(file, { newTab: true });
+    void refreshTree();
     editorApi.editor.commands.focus('end');
   } catch (err) { setStatus(err.message); }
 }
@@ -2746,8 +2894,9 @@ function drawSearch(q) {
   tree.append(nameHead, nameBox, textHead, textBox);
   if (names.length) {
     renderTree(nameBox, names, {
-      activePath: state.currentPath, collapsed: new Set(), highlight: q,
-      onOpen: async (p, o) => { $('search').value = ''; await openNote(p, o); },
+      activePath: state.currentPath, selectedPaths: state.selectedPaths, onSelectFile: selectTreeFile,
+      collapsed: new Set(), highlight: q,
+      onOpen: async (p, o) => { clearTreeSelection(); $('search').value = ''; await openNote(p, o); },
       onSelectDir: () => {}, onToggleDir: () => {}, onContext: showContextMenu, onDelete: deleteNode,
       root: state.root, flagOf: (p) => state.flags.get(p) || null, iconOf: (p) => meta.iconOf(p), backgroundOf: (p) => meta.backgroundOf(p),
     });
@@ -2853,13 +3002,19 @@ function stepFolder(dir) {
 
 // 11.2: העברת מסמך לתיקייה בלי לחפש אותו בעץ: רשימת כל התיקיות עם חיפוש, ותיקייה חדשה בשם שהוקלד.
 // נפתח מהפירורים שמעל הדף, מהתפריט של קישור [[...]] (בשביל המסמך המקושר), מהעץ ומלוח הפקודות.
-function moveToFolder(path = state.currentPath) {
+function moveToFolder(path = state.currentPath, selected = [path]) {
   if (!path || !state.root) return;
+  const moveAll = async (dir) => {
+    let failed = 0;
+    for (const src of selected) if (dirname(src) !== dir && !await moveNode(src, dir)) failed++;
+    clearTreeSelection();
+    if (failed) setStatus(`${failed} מסמכים לא הועברו; שאר המסמכים הועברו`);
+  };
   const here = dirname(path);
   const label = (d) => (d === state.root ? 'התיקייה הראשית' : relOf(d).split('/').join(' › '));
   const dirs = [state.root, ...allDirs().filter((d) => !isArchived(relOf(d)))];
   openPalette({
-    placeholder: `העברת "${noteName(path)}" אל…`,
+    placeholder: selected.length > 1 ? `העברת ${selected.length} מסמכים אל…` : `העברת "${noteName(path)}" אל…`,
     footer: '↑↓ בחירה · Enter העברה · Esc ביטול',
     emptyText: 'אין תיקייה כזו',
     items: (query) => {
@@ -2870,7 +3025,7 @@ function moveToFolder(path = state.currentPath) {
         if (!m) continue;
         const current = d === here;
         list.push({ score: m.score - (current ? 1000 : 0), title: label(d), marks: m.marks,
-          hint: current ? 'המיקום הנוכחי' : '', run: () => { if (!current) moveNode(path, d); } });
+          hint: current && selected.length === 1 ? 'המיקום הנוכחי' : '', run: () => moveAll(d) });
       }
       if (q) list.sort((a, b) => b.score - a.score);
       else list.sort((a, b) => (a.hint ? -1 : b.hint ? 1 : 0)); // המיקום הנוכחי ראשון, כדי שיהיה ברור איפה המסמך עכשיו
@@ -2879,7 +3034,7 @@ function moveToFolder(path = state.currentPath) {
         list.push({ title: `תיקייה חדשה בתיקייה הראשית: ${clean}`, className: 'pal-create', run: async () => {
           try {
             await window.api.createFolder(state.root, clean);
-            await moveNode(path, state.root + (state.root.includes('\\') ? '\\' : '/') + clean);
+            await moveAll(state.root + (state.root.includes('\\') ? '\\' : '/') + clean);
           } catch (err) { setStatus(err.message); }
         } });
       }
@@ -2981,7 +3136,9 @@ const COMMANDS = [
   { title: 'מחיקת המסמך (לסל המחזור)', run: () => deleteNode(currentNode()), needs: 'note' },
   { title: 'מסמך קשור… (בשורת "קשורים")', keys: 'Ctrl+Shift+K', run: () => pickLinksFor(state.currentPath), needs: 'note' },
   { title: 'קישור למסמך בתוך הטקסט', keys: 'Ctrl+K', run: () => { if (!editorApi.isRaw()) toolbarApi.edit.link(); }, needs: 'note' },
-  { id: 'wrapWikiLink', title: 'קישור טקסט מסומן בדיעבד ([[טקסט]])', keys: 'Alt+;', run: () => editorApi.wrapSelectionAsWikiLink(), needs: 'note' },
+  { id: 'wrapWikiLink', title: 'קישור טקסט מסומן בדיעבד ([[טקסט]])', keys: 'Alt+;', run: () => {
+    if (!editorApi.wrapSelectionAsWikiLink()) setStatus('יש לסמן טקסט בשורה אחת בתוך המסמך');
+  }, needs: 'note' },
   { title: 'פתק קישור… (פתק שמקשר כמה מסמכים)', run: () => makeLinkHub(null), needs: 'note' },
   { title: 'שכפול המסמך', run: () => duplicateNode(currentNode()), needs: 'note' },
   { title: 'ייבוא תמונה', run: importImages, needs: 'note' },

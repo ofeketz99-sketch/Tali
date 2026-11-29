@@ -12,7 +12,7 @@ function hasNotes(n) {
   return notesCache.get(n);
 }
 // highlight: מחרוזת לסימון בתוך השמות (סינון העץ לפי שם)
-export function renderTree(container, tree, { activePath, collapsed, opening, onOpen, onToggleDir, onContext, onSelectDir, onDelete, onMove, root, flagOf, highlight, iconOf, backgroundOf, onReorder, onStep }) {
+export function renderTree(container, tree, { activePath, selectedPaths, onSelectFile, collapsed, opening, onOpen, onToggleDir, onContext, onSelectDir, onDelete, onMove, root, flagOf, highlight, iconOf, backgroundOf, onReorder, onStep }) {
   container.innerHTML = '';
   container.appendChild(buildLevel(tree));
   // פתיחה: התיקייה שנפתחה עכשיו גדלה מגובה 0 לגובה המלא (והפריטים נכנסים אחד אחרי השני, ב־CSS)
@@ -48,6 +48,11 @@ export function renderTree(container, tree, { activePath, collapsed, opening, on
       }
       row.addEventListener('keydown', (event) => {
         if (event.target !== row) return;
+        if (n.type === 'file' && event.key === ' ' && onSelectFile) {
+          event.preventDefault();
+          onSelectFile(n.path, 'toggle');
+          return;
+        }
         // Alt+↑/↓ על שורה ממוקדת: הזזה למעלה/למטה בתוך התיקייה (סדר ידני)
         if (event.altKey && !event.ctrlKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown') && onStep) {
           event.preventDefault();
@@ -116,13 +121,25 @@ export function renderTree(container, tree, { activePath, collapsed, opening, on
           frag.appendChild(kids);
         }
       } else {
+        const select = document.createElement('button');
+        select.type = 'button';
+        select.className = 'tree-select';
+        select.setAttribute('aria-label', 'בחירת מסמך');
+        select.setAttribute('aria-pressed', String(!!selectedPaths?.has(n.path)));
+        row.classList.toggle('selected', !!selectedPaths?.has(n.path));
+        select.textContent = '✓';
+        select.addEventListener('click', (e) => { e.stopPropagation(); onSelectFile?.(n.path, 'toggle'); });
+        icon.before(select);
         icon.innerHTML = customSvg || svg(/\.canvas$/i.test(n.name) ? 'canvas' : 'file', 15); // 10.4: מסמך גרפי
         if (customSvg) { icon.classList.add('cust-icon'); paint(icon); }
         // דגל (flags.js): נקודה בצבע אחרי השם
         const flag = flagOf?.(n.path);
         if (flag) { const dot = document.createElement('span'); dot.className = 'flag-dot'; dot.dataset.flag = flag; row.append(dot); }
         // Ctrl+לחיצה או לחיצה באמצע: בכרטיסייה חדשה
-        row.addEventListener('click', (e) => onOpen(n.path, { newTab: e.ctrlKey || e.metaKey }));
+        row.addEventListener('click', (e) => {
+          if (e.shiftKey && onSelectFile) { onSelectFile(n.path, 'range'); return; }
+          onOpen(n.path, { newTab: e.ctrlKey || e.metaKey });
+        });
         row.addEventListener('auxclick', (e) => { if (e.button === 1) { e.preventDefault(); onOpen(n.path, { newTab: true }); } });
         frag.appendChild(row);
       }

@@ -207,8 +207,14 @@ export function createEditor({ element, rawElement, propsElement, onChange, link
         rawElement.focus();
         return true;
       }
-      const { from, to, empty, $from, $to } = editor.state.selection;
-      if (empty || !$from.sameParent($to)) return false;
+      const { from, empty } = editor.state.selection;
+      let { to } = editor.state.selection;
+      if (empty) return false;
+      // Selection of a complete line often ends at the start of the next block.
+      // Drop only that boundary; a wiki link must remain inside one text block.
+      if (!editor.state.doc.resolve(from).sameParent(editor.state.doc.resolve(to))
+        && editor.state.doc.resolve(to).parentOffset === 0) to--;
+      if (to <= from || !editor.state.doc.resolve(from).sameParent(editor.state.doc.resolve(to))) return false;
       const target = wikiTargetFromSelection(editor.state.doc.textBetween(from, to, '\n', '\uFFFC'));
       if (!target) return false;
       const node = editor.schema.nodes.wikiLink?.create({ target });

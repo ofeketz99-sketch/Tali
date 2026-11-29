@@ -14,6 +14,9 @@ function functionBody(name, nextMarker) {
 
 test('a new canvas opens in a new tab instead of replacing the current note', () => {
   const body = functionBody('newCanvas', '// ===== קישורים =====');
+  assert.match(body, /ask\('שם הקנבס החדש:/);
+  assert.match(body, /window\.api\.createCanvas\(dir, name\)/);
+  assert.doesNotMatch(body, /createUntitled/);
   assert.match(body, /openNote\(file, \{ newTab: true \}\)/);
 });
 

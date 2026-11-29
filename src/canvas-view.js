@@ -1046,7 +1046,6 @@ export function createCanvasView({ host, api, readOnly = false }) {
     nodeEls.clear();
     setTool('select');
     setColor(null);
-    setFill(false);
     render();
     let stored = null;
     try { stored = !readOnly && JSON.parse(localStorage.getItem('tali:canvas-view:' + p) || 'null'); } catch {}

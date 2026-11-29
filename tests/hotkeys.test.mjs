@@ -19,6 +19,13 @@ test('matches shortcut modifiers exactly', () => {
   assert.equal(matchesHotkey(event, 'Ctrl+P'), true);
   assert.equal(matchesHotkey({ ...event, shiftKey: true }, 'Ctrl+P'), false);
   assert.equal(matchesHotkey({ code: 'Semicolon', ctrlKey: false, metaKey: false, shiftKey: false, altKey: true }, 'Alt+;'), true);
+  assert.equal(matchesHotkey({ code: 'Semicolon', key: ';', ctrlKey: true, metaKey: false, shiftKey: false, altKey: true,
+    getModifierState: (key) => key === 'AltGraph' }, 'Alt+;'), true);
+  assert.equal(matchesHotkey({ code: 'Quote', key: ';', ctrlKey: false, metaKey: false, shiftKey: false, altKey: true }, 'Alt+;'), true);
+  assert.equal(matchesHotkey({ code: 'Semicolon', key: 'ף', ctrlKey: true, metaKey: false, shiftKey: false, altKey: true,
+    getModifierState: () => false }, 'Alt+;'), true);
+  assert.equal(matchesHotkey({ code: 'Quote', key: ';', ctrlKey: false, metaKey: false, shiftKey: true, altKey: true }, 'Alt+;'), true);
+  assert.equal(matchesHotkey({ code: 'Semicolon', key: ':', ctrlKey: false, metaKey: false, shiftKey: true, altKey: true }, 'Alt+;'), false);
 });
 
 test('custom shortcuts override defaults and an empty string disables one', () => {

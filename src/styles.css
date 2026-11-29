@@ -143,6 +143,10 @@ input[type="text"]:focus, input[type="search"]:focus, select:focus { border-colo
 .node.dir { font-weight: 600; color: var(--folder-ink); }
 .node.dir.collapsed .icon { transform: rotate(90deg); } /* חץ שמאלה = סגור (מימין לשמאל) */
 .node .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.node .tree-select { width: 18px; height: 18px; flex: 0 0 18px; border: 1px solid var(--border); border-radius: 5px; background: var(--input-bg); color: transparent; opacity: 0; cursor: pointer; padding: 0; }
+.node.file:hover .tree-select, .node.file:focus-within .tree-select, .node.file.selected .tree-select { opacity: 1; }
+.node.file.selected .tree-select { background: var(--accent); border-color: var(--accent); color: white; }
+.node.file.selected { background: var(--accent-soft); color: var(--accent-strong); }
 .node.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
 .node.active .icon { color: var(--accent-strong); }
 .node.folder-tinted { --folder-row-bg: color-mix(in srgb, var(--folder-tint) var(--folder-alpha), transparent); background-color: var(--folder-row-bg); }
@@ -3127,7 +3131,7 @@ body:has(> .tb-menu:not(.from-bubble), > .cm-layer) .tb-bubble { visibility: hid
 #settings .heading-reset { border: 1px solid var(--border); border-radius: 7px; padding: 4px 10px; background: var(--panel-bg); color: var(--muted); font: 12px var(--font-ui); cursor: pointer; }
 #settings .heading-reset:hover { color: var(--text); border-color: var(--accent-line); }
 
-/* 12.8: שם של מסמך רפאים לחיץ (מסך הבית וחלון מסמכי הרפאים): יוצר ופותח */
+/* 12.8: clickable ghost names on the home screen and in the ghost list. */
 .hc-ghost { cursor: pointer; }
 .hc-ghost .hc-text { color: var(--muted); text-decoration: underline dashed var(--faint); text-underline-offset: 3px; }
 .hc-ghost:hover .hc-text, .hc-ghost:focus-visible .hc-text { color: var(--accent-strong); }

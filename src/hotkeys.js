@@ -30,9 +30,16 @@ export function hotkeyCode(hotkey) {
 
 export function matchesHotkey(event, hotkey) {
   const parsed = hotkeyCode(hotkey);
-  return !!parsed && event.code === parsed.code
-    && (event.ctrlKey || event.metaKey) === parsed.ctrl
-    && event.shiftKey === parsed.shift
+  // Windows sends Right Alt as AltGraph (Ctrl+Alt) on some Hebrew layouts.
+  const altGraph = !!event.getModifierState?.('AltGraph');
+  // Chromium does not always expose AltGraph for this key. Accept Ctrl+Alt on
+  // the wiki-link shortcut so Right Alt works on those layouts as well.
+  const wikiSemicolon = hotkey === 'Alt+;' && parsed?.code === 'Semicolon';
+  const ctrl = (event.ctrlKey || event.metaKey) && !((altGraph || wikiSemicolon) && !parsed?.ctrl && event.altKey && !event.metaKey);
+  const semicolonCharacter = parsed?.code === 'Semicolon' && event.key === ';';
+  return !!parsed && (event.code === parsed.code || semicolonCharacter)
+    && ctrl === parsed.ctrl
+    && (event.shiftKey === parsed.shift || (wikiSemicolon && semicolonCharacter))
     && event.altKey === parsed.alt;
 }
 
