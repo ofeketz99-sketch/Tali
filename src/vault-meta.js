@@ -9,6 +9,7 @@
 export function createMeta({ api, getRoot }) {
   let data = { icons: {}, order: {}, pins: [], backgrounds: {}, graphLayout: { version: 1, nodes: {} } };
   let timer = null;
+  let loaded = true; // 13.0: קריאה שנכשלה (קובץ נעול) לא תיחשב ריקה, ולא נכתוב מעליה
 
   const rel = (abs) => {
     const root = getRoot();
@@ -20,7 +21,7 @@ export function createMeta({ api, getRoot }) {
   const under = (k, r) => k === r || k.startsWith(r + '/');
 
   async function load() {
-    const d = await api.metaRead().catch(() => ({}));
+    const d = await api.metaRead().then((x) => { loaded = true; return x || {}; }, () => { loaded = false; return {}; });
     data = {
       ...d,
       icons: d.icons || {},
@@ -35,6 +36,7 @@ export function createMeta({ api, getRoot }) {
   }
   function save() {
     clearTimeout(timer);
+    if (!loaded) return;
     timer = setTimeout(() => api.metaWrite(data).catch(() => {}), 250);
   }
 

@@ -15,6 +15,8 @@ const { withCreated } = require('./vault-data');
 const { resolveNewNoteFolderPath, relativeNewNoteFolderPath } = require('./new-note-folder');
 const { createVaultIndex } = require('./vault-index');
 const { writeWithBackup, recoverInterruptedSave } = require('./safe-write');
+const { createJsonFile } = require('./safe-json');
+const { navigationDecision } = require('./app-navigation');
 const { mergeNoteText, retargetMerged } = require('./merge-notes');
 const os = require('os');
 
@@ -111,12 +113,16 @@ async function getPatchNotes() {
   return data;
 }
 
-async function loadSettings() {
-  try { return JSON.parse(await fs.readFile(settingsFile(), 'utf8')); } catch { return {}; }
+// 13.0: קובץ פגום נשמר כעותק לפני שדורסים אותו, וקובץ נעול הוא שגיאה ולא "ריק" (safe-json.js)
+function onDamagedJson(copy) {
+  dialog.showMessageBox({
+    type: 'warning', title: APP_TITLE, buttons: ['הבנתי'],
+    message: 'קובץ הגדרות של Tali היה פגום, ולכן חלק מההגדרות חזרו לברירת המחדל.',
+    detail: 'המסמכים לא נפגעו. העותק המקורי נשמר כאן:\n' + copy,
+  }).catch(() => {});
 }
-async function saveSettings(s) {
-  await fs.writeFile(settingsFile(), JSON.stringify(s));
-}
+const settings = createJsonFile(settingsFile, { onDamaged: onDamagedJson });
+const vaultMeta = createJsonFile(() => path.join(root, '.tali.json'), { onDamaged: onDamagedJson });
 
 // ב־Windows שמות קבצים אינם תלויי רישיות: "d:\notes" ו־"D:\Notes" הם אותה תיקייה (9.7)
 const pathKey = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
@@ -240,7 +246,7 @@ async function relinkMoved(pairs, before) {
     list = after;
   }
   const out = files.filter((f) => f.dirty);
-  await Promise.all(out.map((f) => fs.writeFile(f.path, f.text, 'utf8')));
+  await Promise.all(out.map((f) => writeWithBackup(f.path, f.text)));
   return out.map((f) => f.path);
 }
 
@@ -255,13 +261,14 @@ async function updateLinksAfterRename(from, to, before) {
   const shortOk = resolveLink(newBase, after, root) === to;
   const changed = [];
   for (const file of after) {
-    const text = await fs.readFile(file, 'utf8');
+    let text;
+    try { text = await fs.readFile(file, 'utf8'); } catch { continue; } // קובץ נעול לא עוצר את עדכון השאר
     const next = replaceLinks(text, (target) => {
       if (resolveBefore(target) !== from) return null;
       return target.includes('/') || !shortOk ? newRel : newBase;
     });
     if (next !== text) {
-      await fs.writeFile(file, next, 'utf8');
+      await writeWithBackup(file, next);
       changed.push(file);
     }
   }
@@ -303,11 +310,11 @@ function exportDocument(title, body, css, forWord) {
 
 async function setRoot(dir) {
   root = path.resolve(dir);
+  const dirNow = root;
   vaultIndex.invalidate();
   watchRoot();
-  const s = await loadSettings();
-  s.lastRoot = root;
-  await saveSettings(s);
+  // קובץ הגדרות נעול לא מונע פתיחה של הכספת; רק "התיקייה האחרונה" לא תישמר
+  await settings.update((s) => { s.lastRoot = dirNow; }).catch((err) => console.error('settings', err));
   const snapshot = await readTree(root);
   return { root, ...snapshot };
 }
@@ -409,7 +416,7 @@ function registerIpc() {
     return true;
   });
   ipcMain.handle('init', async () => {
-    const s = await loadSettings();
+    const s = await settings.read().catch(() => ({}));
     if (s.lastRoot) {
       try { await fs.access(s.lastRoot); return await setRoot(s.lastRoot); } catch { /* נבחר מחדש */ }
     }
@@ -500,12 +507,11 @@ function registerIpc() {
   // הגדרות התצוגה (גופן, צבעים וכו'), נשמרות לצד התיקייה האחרונה
   // גזירה/העתקה/הדבקה מתפריט הלחיצה הימנית: אותה פקודה כמו Ctrl+X/C/V, על הרכיב שבפוקוס
   ipcMain.handle('edit-command', (e, cmd) => { if (['cut', 'copy', 'paste', 'selectAll'].includes(cmd)) e.sender[cmd](); });
-  ipcMain.handle('get-prefs', async () => (await loadSettings()).prefs || null);
+  ipcMain.handle('get-prefs', async () => (await settings.read()).prefs || null);
   ipcMain.handle('set-prefs', async (_e, prefs) => {
     if (!prefs || typeof prefs !== 'object') return false;
-    const s = await loadSettings();
-    s.prefs = JSON.parse(JSON.stringify(prefs));
-    await saveSettings(s);
+    const clean = JSON.parse(JSON.stringify(prefs));
+    await settings.update((s) => { s.prefs = clean; });
     return true;
   });
 
@@ -628,11 +634,11 @@ function registerIpc() {
   // icons: סמלים; order: סדר ידני; pins: נעיצות; backgrounds: רקעי תיקיות עם צבע ושקיפות.
   ipcMain.handle('meta-read', async () => {
     if (!root) return {};
-    try { return JSON.parse(await fs.readFile(path.join(root, '.tali.json'), 'utf8')) || {}; } catch { return {}; }
+    return vaultMeta.read();
   });
   ipcMain.handle('meta-write', async (_e, data) => {
     if (!root) return false;
-    await fs.writeFile(path.join(root, '.tali.json'), JSON.stringify(data ?? {}, null, 2) + '\n', 'utf8');
+    await vaultMeta.write(data, 2);
     return true;
   });
 
@@ -726,7 +732,7 @@ function registerIpc() {
       try { text = await fs.readFile(file, 'utf8'); } catch { continue; }
       if (!text.includes('[[')) continue;
       const next = retargetMerged(text, isSource, destTarget, srcName);
-      if (next !== text) { await fs.writeFile(file, next, 'utf8'); changed.push(file); }
+      if (next !== text) { await writeWithBackup(file, next); changed.push(file); }
     }
     await shell.trashItem(src);
     vaultIndex.invalidate();
@@ -824,13 +830,18 @@ function createWindow() {
     if (/^(https?|mailto):/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  // 13.0: רק דף הממשק עצמו. קובץ HTML מקומי שנפתח בחלון היה מקבל את window.api
+  const appFile = path.join(__dirname, 'src', 'index.html');
   win.webContents.on('will-navigate', (e, url) => {
-    if (!url.startsWith('file:')) { e.preventDefault(); if (/^(https?|mailto):/i.test(url)) shell.openExternal(url); }
+    const where = navigationDecision(url, appFile);
+    if (where === 'app') return;
+    e.preventDefault();
+    if (where === 'external') shell.openExternal(url);
   });
   win.once('ready-to-show', () => win.show());
   win.once('show', closeLaunchSplash); // 8.5: החלון הופיע: הסמל של ההפעלה נעלם
   setTimeout(() => { if (!win.isDestroyed() && !win.isVisible()) win.show(); }, 3000); // never stay hidden
-  win.loadFile(path.join(__dirname, 'src', 'index.html'));
+  win.loadFile(appFile);
 }
 
 // עותק אחד בלבד: הפעלה נוספת (קיצור הדרך או start.cmd) מביאה לחזית את החלון הפתוח,

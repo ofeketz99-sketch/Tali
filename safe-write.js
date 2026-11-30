@@ -25,7 +25,8 @@ async function writeDurable(file, content) {
 async function writeWithBackup(file, content) {
   const backup = backupPath(file);
   await writeDurable(backup, content);
-  await fs.writeFile(file, content, 'utf8');
+  // 13.0: גם המסמך עצמו מסונכרן לדיסק לפני שהעותק נמחק (הפסקת חשמל בין השניים השאירה מסמך קטוע בלי עותק)
+  await writeDurable(file, content);
   await fs.unlink(backup).catch(() => {});
 }
 
@@ -39,7 +40,7 @@ async function recoverInterruptedSave(file) {
   if (current && current.mtimeMs - saved.mtimeMs > SAME_SAVE_MS) return false;
   const content = await fs.readFile(backup, 'utf8');
   const onDisk = current ? await fs.readFile(file, 'utf8').catch(() => null) : null;
-  if (onDisk !== content) await fs.writeFile(file, content, 'utf8');
+  if (onDisk !== content) await writeDurable(file, content);
   await fs.unlink(backup).catch(() => {});
   return onDisk !== content;
 }

@@ -64,13 +64,14 @@ const FONT_CANDIDATES = [
 
 let prefs = { ...DEFAULTS };
 let saveTimer = null;
+let prefsReadable = true; // 13.0: הקובץ לא נקרא (נעול): לא כותבים ברירות מחדל מעליו עד הפעלה מחדש
 const listeners = [];
 
 export const getPrefs = () => prefs;
 export function onPrefsChange(fn) { listeners.push(fn); }
 
 export async function loadPrefs() {
-  const saved = await window.api.getPrefs().catch(() => null);
+  const saved = await window.api.getPrefs().catch(() => { prefsReadable = false; return null; });
   // הגדרות מגרסה קודמת: גופן ברירת המחדל הישן (Segoe UI) מוחלף ב־Calibri
   if (saved && !saved.version) {
     if (saved.fontDoc === 'Segoe UI') saved.fontDoc = DEFAULTS.fontDoc;
@@ -92,7 +93,8 @@ export function setPref(key, value, { animate = false } = {}) {
   prefs = { ...prefs, [key]: value };
   applyPrefs({ animate });
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => window.api.setPrefs(prefs), 300);
+  if (!prefsReadable) return;
+  saveTimer = setTimeout(() => window.api.setPrefs(prefs).catch((err) => console.error('prefs', err)), 300);
 }
 
 export function applyPrefs({ animate = false } = {}) {
