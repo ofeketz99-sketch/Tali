@@ -37,7 +37,7 @@
           </svg>
           <span>הורדה ל־Windows</span>
         </a>
-        <p class="download-meta">גרסה <bdi dir="ltr"><!-- VERSION:START -->12.9<!-- VERSION:END --></bdi></p>
+        <p class="download-meta">גרסה <bdi dir="ltr"><!-- VERSION:START -->13.0<!-- VERSION:END --></bdi></p>
 
         <!-- TALI Mobile היא אפליקציית רשת (PWA) בכתובת /app, ש־Netlify בונה (netlify.toml). אין קובץ להורדה לטלפון. -->
         <a class="mobile-button" href="app/">
@@ -58,6 +58,19 @@
     <section class="notes" id="notes" aria-labelledby="notes-title">
       <h2 id="notes-title">מה חדש</h2>
       <!-- NOTES:START -->
+      <article class="note">
+        <header>
+          <span class="ver">13.0</span>
+          <h3>שמירה בטוחה להגדרות וחסימת ניווט לקובץ מקומי</h3>
+          <time datetime="2026-11-30">30.11.2026</time>
+        </header>
+        <ul>
+          <li><strong>אבטחה:</strong> החלון של Tali מנווט רק לדף הממשק עצמו.</li>
+          <li><strong>הגדרות וסמלים לא נמחקים:</strong> <code>settings.json</code> ו־<code>.tali.json</code> נכתבים עם עותק מסונכרן, כמו המסמכים.</li>
+          <li><strong>עדכון קישורים אחרי שינוי שם, העברה או מיזוג</strong> נכתב עם עותק.</li>
+          <li><strong>הפסקת חשמל:</strong> המסמך עצמו מסונכרן לדיסק לפני שהעותק נמחק.</li>
+        </ul>
+      </article>
       <article class="note">
         <header>
           <span class="ver">12.9</span>
@@ -81,19 +94,6 @@
           <li><strong>מסך הבית, כרטיס "מסמכי רפאים":</strong> לחיצה על כל השורה (גם על השם) יוצרת את המסמך ופותחת אותו, כמו לחיצה על קישור רפאים בעורך.</li>
           <li><strong>חלון מסמכי הרפאים:</strong> לחיצה על השם יוצרת ופותחת.</li>
           <li><strong>השם מסומן כקישור רפאים:</strong> אפור עם קו מקווקו, ובריחוף בצבע המודגש.</li>
-        </ul>
-      </article>
-      <article class="note">
-        <header>
-          <span class="ver">12.7</span>
-          <h3>תצוגת קישור חלקה ובמצב קריאה</h3>
-          <time datetime="2026-11-23">23.11.2026</time>
-        </header>
-        <ul>
-          <li><strong>תוכן הפתק מוצג כמו מסמך לקריאה:</strong> Markdown של כותרות, רשימות, ציטוטים, טבלאות וקוד מקבל את סגנון התצוגה של המסמך במקום להיראות כמקור גולמי.</li>
-          <li><strong>פתיחה וסגירה חלקות:</strong> החלונית נכנסת ברכות עם Fade ותנועה קטנה, ונסגרת באותה צורה במקום להיעלם בבת אחת.</li>
-          <li><strong>סגירה מהירה יותר:</strong> זמן ההופעה נשאר 480 אלפיות השנייה, אך לאחר יציאה מהקישור מתחילה הסגירה בתוך 70 אלפיות השנייה.</li>
-          <li><strong>בועת <code>TALI</code> הלבנה הוסרה:</strong> קישור Wiki כבר לא מציג במקביל tooltip טבעי של Windows/Chromium ליד העכבר.</li>
         </ul>
       </article>
       <!-- NOTES:END -->
