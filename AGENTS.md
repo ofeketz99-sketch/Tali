@@ -73,6 +73,7 @@
 - המאגר פרטי: https://github.com/ofeketz99-sketch/Tali. `main` הוא הענף היציב; משגר הפיתוח עוקב אחרי `desktop-dev` כדי ששני מחשבי הפיתוח יקבלו את אותו קוד בלי לפרסם Release. הענף הישן `dev` משמש את Netlify ואינו ערוץ לעדכון אפליקציית שולחן העבודה.
 - **בתחילת עבודה:** פתיחת Tali.exe מעדכנת checkout נקי של `desktop-dev`. לפני עריכה מהטרמינל עדיין בודקים `git status` ו־`git pull --ff-only`. המשתמש עורך לפעמים את `AGENTS.md` ו־`ROADMAP.md` ישירות ב־GitHub.
 - **אחרי כל שינוי שעובד:** `npm run check`, ואז `git add -A`, `git commit`, `git push`. ושינוי שנמסר באפליקציה מתפרסם גם כ־Release לאתר ההורדות (כלל חובה 1 בראש הקובץ).
+- **בדיקה אוטומטית (CI):** `.github/workflows/ci.yml` מריץ `npm ci` ו־`npm run check` על Windows בכל push ל־`main`, ל־`desktop-dev` ולענפי `feat/**`, `fix/**`, `ci/**`, ובכל Pull Request. ריצה אדומה ב־Actions אומרת שמשהו נשבר; היא לא מחליפה את `npm run check` המקומי לפני push.
 - הודעת commit: שורה ראשונה קצרה באנגלית, בצורת ציווי, עם מספר הגרסה בסוגריים כשיש שחרור, למשל `Smooth intro opening (2.5)`. מתחת: מה ולמה, בנקודות.
 - עבודה גדולה או ניסיונית: בענף נפרד (`feat/...`, `fix/...`) שמתמזג ל־`main` רק אחרי בדיקה ב־Electron. לא משאירים ענפים ישנים פתוחים בלי סיבה.
 - **ענפים (מ־6.4, 12.11.2026):**

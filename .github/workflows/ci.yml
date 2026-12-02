@@ -1,0 +1,35 @@
+# בדיקה אוטומטית בכל push ל־desktop-dev, ל־main ולענפי עבודה, ובכל Pull Request.
+# מריץ את אותו `npm run check` שהסוכנים מריצים לפני push (תחביר, בנייה עם esbuild, בדיקות יחידה).
+# לא בונה EXE ולא מפרסם: את זה עושה build-windows.yml בתגיות v*.
+# Windows, כמו build-windows.yml: האפליקציה היא ל־Windows ושם הבדיקות כבר עוברות.
+name: Check
+
+on:
+  push:
+    branches: [main, desktop-dev, 'feat/**', 'fix/**', 'ci/**']
+  pull_request:
+    branches: [main, desktop-dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # הבדיקות לא מריצות Electron, אז לא מורידים את הקובץ הבינארי שלו (כ־100MB).
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
