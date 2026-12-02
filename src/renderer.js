@@ -1,5 +1,6 @@
 // נקודת הכניסה של הממשק: מחברת בין העורך, הסרגל והקבצים.
 import { createEditor } from './editor.js';
+import './liquid-switch.js'; // 13.1: הטיפה שמחליקה לבחירה בבוררים
 import { buildToolbar } from './toolbar.js';
 import { renderTree, renderSearchResults, filterTree, countFiles } from './sidebar.js';
 import { createContextPanel, countWords } from './context-panel.js';
