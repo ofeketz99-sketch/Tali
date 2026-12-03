@@ -37,7 +37,7 @@
           </svg>
           <span>הורדה ל־Windows</span>
         </a>
-        <p class="download-meta">גרסה <bdi dir="ltr"><!-- VERSION:START -->13.1<!-- VERSION:END --></bdi></p>
+        <p class="download-meta">גרסה <bdi dir="ltr"><!-- VERSION:START -->13.2<!-- VERSION:END --></bdi></p>
 
         <!-- TALI Mobile היא אפליקציית רשת (PWA) בכתובת /app, ש־Netlify בונה (netlify.toml). אין קובץ להורדה לטלפון. -->
         <a class="mobile-button" href="app/">
@@ -58,6 +58,17 @@
     <section class="notes" id="notes" aria-labelledby="notes-title">
       <h2 id="notes-title">מה חדש</h2>
       <!-- NOTES:START -->
+      <article class="note">
+        <header>
+          <span class="ver">13.2</span>
+          <h3>הדבקת טקסט מ־PowerPoint ווורד מדביקה טקסט</h3>
+          <time datetime="2026-12-03">03.12.2026</time>
+        </header>
+        <ul>
+          <li><strong>הבאג:</strong> העתקה מתיבת טקסט ב־PowerPoint (וגם מוורד, אקסל ו־OneNote) הודבקה לפעמים כתמונה של הטקסט.</li>
+          <li><strong>התיקון:</strong> כשיש בלוח טקסט (רגיל או HTML עם טקסט), ההדבקה היא הדבקת טקסט רגילה (<code>hasPastedText</code> ב־<code>paste-images.js</code>).</li>
+        </ul>
+      </article>
       <article class="note">
         <header>
           <span class="ver">13.1</span>
@@ -81,19 +92,6 @@
           <li><strong>הגדרות וסמלים לא נמחקים:</strong> <code>settings.json</code> ו־<code>.tali.json</code> נכתבים עם עותק מסונכרן, כמו המסמכים.</li>
           <li><strong>עדכון קישורים אחרי שינוי שם, העברה או מיזוג</strong> נכתב עם עותק.</li>
           <li><strong>הפסקת חשמל:</strong> המסמך עצמו מסונכרן לדיסק לפני שהעותק נמחק.</li>
-        </ul>
-      </article>
-      <article class="note">
-        <header>
-          <span class="ver">12.9</span>
-          <h3>יצירת קנבס, בחירה מרובה ותגובה מהירה בעץ</h3>
-          <time datetime="2026-11-29">29.11.2026</time>
-        </header>
-        <ul>
-          <li><strong>קנבס חדש מקבל שם משלו בעת היצירה:</strong> חלון השם מופיע לפני יצירת הקובץ, והקנבס נפתח בכרטיסייה חדשה בלי לרשת את שם המסמך הקודם.</li>
-          <li><strong>פתיחת הקנבס הושלמה כראוי:</strong> תוקנה שגיאה שעצרה את הטעינה לפני רישום הכרטיסייה, בעיקר אחרי מעבר ממסמך רגיל.</li>
-          <li><strong>העץ הימני מגיב מיד:</strong> יצירה, שינוי שם והעברה מוצגים לפני סריקת הכספת המלאה.</li>
-          <li><strong>בחירה מרובה בסרגל המסמכים:</strong> לחצני בחירה לצד הקבצים, Shift לבחירת טווח ורווח לבחירת שורה ממוקדת.</li>
         </ul>
       </article>
       <!-- NOTES:END -->
