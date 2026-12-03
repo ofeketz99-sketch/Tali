@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../src/paste-images.js', import.meta.url));
-const { lonelyImageSrc, fileFromDataUrl, imageFilesFrom } =
+const { lonelyImageSrc, fileFromDataUrl, imageFilesFrom, hasPastedText } =
   await import('data:text/javascript;base64,' + source.toString('base64'));
 
 test('HTML that is only one image gives its address', () => {
@@ -35,4 +35,17 @@ test('image files come from files, or from items when files is empty', () => {
   assert.deepEqual(imageFilesFrom({ files: [txt, png], items: [] }), [png]);
   assert.deepEqual(imageFilesFrom({ files: [], items: [{ kind: 'file', type: 'image/png', getAsFile: () => png }, { kind: 'string', type: 'text/html' }] }), [png]);
   assert.deepEqual(imageFilesFrom(null), []);
+});
+
+const clip = (types) => ({ getData: (t) => types[t] || '' });
+
+test('text from PowerPoint/Word wins over the picture of it that comes along', () => {
+  assert.equal(hasPastedText(clip({ 'text/plain': 'שלום עולם', 'text/html': '<p>שלום עולם</p>' })), true);
+  assert.equal(hasPastedText(clip({ 'text/html': '<!--StartFragment--><span>abc</span>' })), true);
+});
+
+test('an image alone is not text', () => {
+  assert.equal(hasPastedText(clip({})), false);
+  assert.equal(hasPastedText(clip({ 'text/plain': ' \r\n', 'text/html': '<img src="https://e.com/a.png">&nbsp;' })), false);
+  assert.equal(hasPastedText(null), false);
 });

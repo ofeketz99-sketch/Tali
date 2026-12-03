@@ -1010,10 +1010,11 @@ export function createCanvasView({ host, api, readOnly = false }) {
   // הדבקה: תמונה ← צומת תמונה, טקסט ← כרטיס
   host.addEventListener('paste', async (e) => {
     if (readOnly || editing || e.target.closest?.('textarea, input')) return;
-    const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+    const text = e.clipboardData?.getData('text/plain');
+    // 13.2: טקסט גובר על התמונה ש־PowerPoint/וורד שמים בלוח לצדו
+    const files = text?.trim() ? [] : [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
     e.preventDefault();
     if (files.length) { await addImages(await api.saveImages(files)); return; }
-    const text = e.clipboardData?.getData('text/plain');
     if (text?.trim()) { const n = addTextCard(viewCenter(), { edit: false }); n.text = text; render(); changed(); }
   });
   // גרירת קבצי תמונה מהמחשב

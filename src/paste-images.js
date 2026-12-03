@@ -22,18 +22,31 @@ export function imageFilesFrom(data) {
   return out;
 }
 
-// כתובת התמונה כשה־HTML שבלוח הוא תמונה אחת ובלי טקסט נוסף. אחרת null (הדבקה רגילה של טקסט).
-export function lonelyImageSrc(html) {
-  if (!html || typeof html !== 'string') return null;
-  const imgs = html.match(/<img\b[^>]*>/gi) || [];
-  if (imgs.length !== 1) return null;
-  const text = html
+// 13.2: יש בלוח טקסט אמיתי? PowerPoint, וורד, אקסל ו־OneNote שמים בלוח, יחד עם הטקסט, גם תמונה של מה
+// שהועתק (PNG/EMF). עד 12.9 קובץ התמונה זוהה ראשון, והדבקה מתיבת טקסט ב־PowerPoint הפכה לתמונה של הטקסט.
+// טקסט (גם רק ב־HTML) גובר על תמונה; העתקה של תמונה בלבד לא מביאה טקסט, או רק רווחים.
+export function hasPastedText(data) {
+  if (!data?.getData) return false;
+  if ((data.getData('text/plain') || '').trim()) return true;
+  return !!htmlText(data.getData('text/html'));
+}
+
+function htmlText(html) {
+  if (!html || typeof html !== 'string') return '';
+  return html
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1>/gi, '')
     .replace(/<[^>]+>/g, '')
     .replace(/&nbsp;|&#160;/g, ' ')
     .trim();
-  if (text) return null;
+}
+
+// כתובת התמונה כשה־HTML שבלוח הוא תמונה אחת ובלי טקסט נוסף. אחרת null (הדבקה רגילה של טקסט).
+export function lonelyImageSrc(html) {
+  if (!html || typeof html !== 'string') return null;
+  const imgs = html.match(/<img\b[^>]*>/gi) || [];
+  if (imgs.length !== 1) return null;
+  if (htmlText(html)) return null;
   const m = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(imgs[0]);
   const src = (m && (m[1] ?? m[2] ?? m[3]) || '').replace(/&amp;/g, '&').trim();
   return /^(data:image\/|https?:\/\/)/i.test(src) ? src : null;

@@ -13,7 +13,7 @@ import { openLinkHubName } from './linkhub.js';
 import { createRelatedRow } from './related.js';
 import { fileUrl, bumpImage, returnImageToText, isDrawing } from './embed.js';
 import { writePngText, readPngText } from './png-meta.js';
-import { imageFilesFrom, lonelyImageSrc, fileFromDataUrl } from './paste-images.js';
+import { imageFilesFrom, lonelyImageSrc, fileFromDataUrl, hasPastedText } from './paste-images.js';
 import { convertToPlainMarkdown, svgToPng } from './plain-md.js';
 import { normalizeToolbar } from './toolbar-layout.js';
 import { usesCompactToolbar } from './editor-behavior.js';
@@ -958,6 +958,8 @@ async function saveDroppedImages(files, where = null, anchor = null) {
 // ההחלטה סינכרונית (כדי לעצור את ההדבקה הרגילה), וההורדה או הקריאה מהלוח ממשיכות ברקע.
 function pasteImage(data) {
   if (!state.currentPath || !data) return false;
+  // 13.2: טקסט קודם. מ־PowerPoint/וורד/אקסל מגיעה גם תמונה של הטקסט, והיא לא מה שהמשתמש העתיק.
+  if (hasPastedText(data)) return false;
   const files = imageFilesFrom(data);
   const anchor = editorApi.isRaw() ? null : viewAnchor(null);
   if (files.length) { saveDroppedImages(files, null, anchor); return true; }
