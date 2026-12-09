@@ -114,6 +114,7 @@ export function openGraph({ index, current, root, onOpen, store, meta }) {
       forces[s.key] = Number(input.value);
       store.set('tali:graph-forces', forces);
       if (s.key === 'size') draw();
+      else settle();
     });
     sliders.set(s.key, input);
     row.append(name, input);
@@ -127,7 +128,7 @@ export function openGraph({ index, current, root, onOpen, store, meta }) {
     Object.assign(forces, GRAPH_FORCES);
     for (const [k, input] of sliders) { input.value = forces[k]; fillRange(input); }
     store.set('tali:graph-forces', forces);
-    draw();
+    settle();
   });
   // צבע לפי תיקייה: בלי / אוטומטי / רמה 1–3. "אוטומטי" בוחר את הרמה הראשונה שבה הכספת מתחלקת באמת
   // (לפחות 3 קבוצות, והגדולה פחות מ־60%), כי אצל המשתמש כמעט הכול בתוך "ישן".
@@ -277,7 +278,8 @@ export function openGraph({ index, current, root, onOpen, store, meta }) {
   const validView = savedView && [savedView.x, savedView.y, savedView.k].every(Number.isFinite);
   const view = validView ? { x: savedView.x, y: savedView.y, k: Math.max(0.2, Math.min(4, savedView.k)) } : { x: 0, y: 0, k: 1 };
   let userMoved = !!validView;
-  let alpha = 1, ticksLeft = 0, frame = 0, hover = null, drag = null;
+  // settling: סידור גלוי מהמיקומים הנוכחיים (אחרי שינוי כוחות), בלי מסך טעינה
+  let alpha = 1, ticksLeft = 0, frame = 0, hover = null, drag = null, settling = false;
 
   const saveView = () => store.set('tali:graph-view:' + root, view);
   const savePositions = (list = nodes) => meta.setGraphPositions(new Map(list.filter((n) => !n.ghost).map((n) => [n.id, { x: n.x, y: n.y }])));
@@ -331,6 +333,7 @@ export function openGraph({ index, current, root, onOpen, store, meta }) {
     for (const n of nodes) n.cluster = communities.get(n.id) || n.id;
     applyGroups();
     const needsLayout = nodes.some((n) => !n.positioned);
+    settling = false;
     if (!needsLayout) {
       alpha = 0; ticksLeft = 0; setLoading(false);
       if (!userMoved) fit(true);
@@ -467,36 +470,49 @@ export function openGraph({ index, current, root, onOpen, store, meta }) {
     view.x = nextX;
     view.y = nextY;
   }
-  function finishLayout() {
-    ticksLeft = 0; alpha = 0;
+  function finishLayout({ keepView = false } = {}) {
+    ticksLeft = 0; alpha = 0; settling = false;
     for (const n of nodes) { n.vx = 0; n.vy = 0; n.fixed = !n.ghost; n.positioned = true; }
-    if (!userMoved) { fit(true); saveView(); }
+    if (!userMoved && !keepView) { fit(true); saveView(); }
     savePositions();
     setLoading(false);
     draw();
   }
   function loop() {
     if (!dlg.isConnected) return;
-    // הסידור נעשה מאחורי מצב טעינה; המפה נחשפת רק אחרי שהמצלמה והמיקומים קפאו.
-    const count = Math.min(4, ticksLeft);
+    // פריסה ראשונה נעשית מאחורי מצב טעינה; המפה נחשפת רק אחרי שהמצלמה והמיקומים קפאו.
+    // סידור אחרי שינוי כוחות גלוי: מציירים כל פריים.
+    const count = Math.min(settling ? 3 : 4, ticksLeft);
     for (let i = 0; i < count && alpha > 0.002; i++) { step(); ticksLeft--; }
     if (alpha <= 0.002) ticksLeft = 0;
-    if (ticksLeft > 0) frame = requestAnimationFrame(loop);
+    if (ticksLeft > 0) { if (settling) draw(); frame = requestAnimationFrame(loop); }
     else { frame = 0; finishLayout(); }
   }
   function kick() { if (!frame) frame = requestAnimationFrame(loop); }
+  // שינוי סליידר: עד 120 צעדים מהמפה הנוכחית (לא מאפס), ואז קיפאון ושמירה
+  function settle() {
+    if (!nodes.length || (ticksLeft > 0 && !settling)) return; // פריסה ראשונה עוד רצה ותשתמש בכוחות החדשים
+    for (const n of nodes) n.fixed = false;
+    settling = true;
+    alpha = Math.max(alpha, 0.5);
+    ticksLeft = 120;
+    kick();
+  }
   function freezeLayout({ keepView = false } = {}) {
+    const wasRunning = ticksLeft > 0 || frame;
     ticksLeft = 0;
     alpha = 0;
     for (const n of nodes) n.vx = n.vy = 0;
     if (!keepView && !userMoved) fit(true);
     cancelAnimationFrame(frame);
     frame = 0;
+    // קיפאון באמצע סידור: המיקומים שנראים עכשיו הם המפה, נועלים ושומרים
+    if (wasRunning) finishLayout({ keepView });
   }
   function reLayout() {
     meta.resetGraphPositions();
     for (const n of nodes) { n.fixed = false; n.positioned = false; n.vx = 0; n.vy = 0; }
-    userMoved = false;
+    userMoved = false; settling = false;
     alpha = 1; ticksLeft = 180; setLoading(true); kick();
   }
 
