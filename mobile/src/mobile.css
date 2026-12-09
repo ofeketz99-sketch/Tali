@@ -50,7 +50,7 @@ body[data-view="list"] #mMenu { display: none; }
 .m-save-dot { width: 8px; height: 8px; border-radius: 50%; background: transparent; flex: none; }
 body[data-view="list"] .m-save-dot { display: none; }
 .m-save-dot[data-state="dirty"] { background: var(--accent); }
-.m-save-dot[data-state="error"] { background: var(--danger); }
+.m-save-dot[data-state="error"] { background: var(--danger-ink); }
 
 /* ===== רשימה ===== */
 #mListView, #mNoteView { position: fixed; inset: var(--m-head) 0 0 0; }
@@ -114,7 +114,7 @@ body[data-density="compact"] .m-row {
 body[data-density="compact"] .m-row.is-continue { min-height: 60px; border: 1px solid var(--accent-line); background: var(--accent-tint); }
 body[data-density="compact"] .m-row-title { font-size: 15px; }
 body[data-density="compact"] .m-row-sub { font-size: 12px; }
-.m-empty { color: var(--muted); text-align: center; padding: 40px 20px; line-height: 1.6; }
+
 
 /* ===== מסמך ===== */
 #mNoteView #pageWrap {
@@ -184,7 +184,7 @@ body.m-drawing #mNoteView #pageWrap { touch-action: pan-x pan-y; }
   border: 0; border-radius: 12px; background: transparent; font-size: 16px; text-align: start; cursor: pointer;
 }
 .m-sheet-item:active { background: var(--accent-hover); }
-.m-sheet-item.danger { color: var(--danger); }
+.m-sheet-item.danger, .m-sheet-item.danger > span { color: var(--danger-ink); } /* --danger הוא צבע רקע */
 .m-sheet-item > span { display: grid; place-items: center; color: var(--muted); }
 .m-sheet-item-rich > span:nth-child(2) { display: flex; flex: 1; align-items: flex-start; flex-direction: column; gap: 2px; color: var(--text); }
 .m-sheet-item-rich strong { font-size: 16px; font-weight: 500; }
@@ -249,7 +249,7 @@ body.m-drawing #mNoteView #pageWrap { touch-action: pan-x pan-y; }
 .m-picker-list .m-muted { padding: 18px 4px; }
 .m-ask-btn:disabled { opacity: .5; }
 /* צריך להתחבר שוב (הטוקן של Google פג): הכפתור בצבע אזהרה */
-#mSync[data-auth="needed"] { color: var(--danger); }
+#mSync[data-auth="needed"] { color: var(--danger-ink); }
 
 .m-toast {
   position: fixed; inset-inline: 16px; bottom: calc(var(--m-tools) + var(--safe-b) + var(--kb) + 16px); z-index: 60;
@@ -260,4 +260,132 @@ body.m-drawing #mNoteView #pageWrap { touch-action: pan-x pan-y; }
 @media (min-width: 720px) {
   #mNoteView #page { max-width: 760px; margin: 0 auto; padding: 40px 48px 80px; }
   #mListView { max-width: 760px; margin: 0 auto; }
+}
+
+/* ===== 13.3: ליטוש, תנועה וחיוויים =====
+   כל התנועה כאן ב־transform/opacity בלבד, ונכבית עם prefers-reduced-motion (בסוף הקטע). */
+:root { --m-spring: cubic-bezier(.34, 1.4, .64, 1); --m-out: cubic-bezier(.22, 1, .36, 1); --m-ok: #3fb27f; }
+
+/* פריט בגיליון שהוא <label> (ייבוא): בלי השוליים של dialog label בדסקטופ, כמו שאר הפריטים */
+.m-sheet label.m-sheet-item { margin: 0; font-weight: 400; }
+
+/* לחיצה: כיווץ קטן ורך (במקום "כלום" עד שהדף מתחלף) */
+.m-row, .m-sheet-item, .m-theme-preset, .m-segment button, .m-icon-btn, .m-tool, .m-capture, .m-ask-btn, .m-sheet-close {
+  transition: transform .16s var(--m-out), background-color .16s var(--m-out), border-color .16s var(--m-out), color .16s var(--m-out);
+}
+.m-row:active { transform: scale(.985); }
+.m-sheet-item:active, .m-theme-preset:active, .m-ask-btn:active, .m-sheet-close:active { transform: scale(.98); }
+.m-icon-btn:active, .m-tool:active { transform: scale(.92); }
+
+/* "מסמך חדש": גרדיאנט עדין מהצבע המודגש ונשימה של הפלוס בלחיצה */
+.m-capture {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent) 55%, color-mix(in srgb, var(--accent) 86%, black));
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 80%, transparent), inset 0 1px 0 rgb(255 255 255 / .25);
+}
+.m-capture:active span:first-child { transform: rotate(90deg); }
+.m-capture span:first-child { transition: transform .3s var(--m-spring); }
+.m-search { transition: border-color .18s var(--m-out), box-shadow .18s var(--m-out); }
+.m-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent-strong); }
+
+/* רשימה: כניסה מדורגת. 'in' נכנסים לתיקייה (מהצד של הקריאה), 'out' יוצאים ממנה, 'none' בלי תנועה */
+.m-list > * { animation: m-row-in .34s var(--m-out) backwards; animation-delay: calc(var(--i, 0) * 22ms); }
+.m-list[data-enter="in"] > * { animation-name: m-row-in-side; }
+.m-list[data-enter="out"] > * { animation-name: m-row-out-side; }
+.m-list[data-enter="none"] > * { animation: none; }
+@keyframes m-row-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes m-row-in-side { from { opacity: 0; transform: translateX(-18px); } }
+@keyframes m-row-out-side { from { opacity: 0; transform: translateX(18px); } }
+
+/* מעבר בין הרשימה למסמך: המסמך עולה ונכנס, הרשימה חוזרת בדעיכה */
+body[data-view="note"] #mNoteView #page { animation: m-page-in .32s var(--m-out); } /* בלי fill: transform שנשאר הופך את הדף ל־containing block של סרגל השרטוט (fixed) */
+body[data-view="list"] #mListView { animation: m-fade-in .22s var(--m-out) both; }
+@keyframes m-page-in { from { opacity: 0; transform: translateY(14px) scale(.99); } }
+@keyframes m-fade-in { from { opacity: 0; } }
+#mTools { box-shadow: 0 -6px 18px -14px rgb(0 0 0 / .35); }
+body[data-view="note"] #mTools { animation: m-tools-in .3s var(--m-out) .05s backwards; }
+@keyframes m-tools-in { from { transform: translateY(100%); } }
+/* הסרגל נגלל: הקצוות דוהים, כדי שיהיה ברור שיש עוד כלים */
+#mTools { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); mask-image: linear-gradient(to left, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%); }
+.m-tool.on { animation: m-pop .28s var(--m-spring); }
+@keyframes m-pop { 50% { transform: scale(1.1); } }
+
+/* נקודת השמירה בכותרת: מהבהבת בזמן כתיבה לדיסק, ירוקה לרגע אחרי שמירה ונעלמת */
+.m-save-dot { transition: background-color .2s var(--m-out), transform .2s var(--m-out); }
+.m-save-dot[data-state="dirty"] { transform: scale(.85); }
+.m-save-dot[data-state="saving"] { background: var(--accent); animation: m-pulse .9s ease-in-out infinite; }
+.m-save-dot[data-state="justsaved"] { animation: m-saved 1.4s var(--m-out) both; }
+@keyframes m-pulse { 50% { opacity: .35; transform: scale(.7); } }
+@keyframes m-saved {
+  0% { background: var(--m-ok); transform: scale(.4); box-shadow: 0 0 0 0 color-mix(in srgb, var(--m-ok) 60%, transparent); }
+  25% { background: var(--m-ok); transform: scale(1.25); box-shadow: 0 0 0 6px transparent; }
+  70% { background: var(--m-ok); transform: scale(1); }
+  100% { background: transparent; transform: scale(1); }
+}
+.m-save-dot[data-state="error"] { animation: m-shake .4s ease-in-out; }
+@keyframes m-shake { 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
+
+/* סנכרון: הסמל מסתובב עם האטה בסוף, והצליח = הבהוב ירוק קטן; המונה קופץ כשהוא משתנה */
+#mSync.spin #mSyncIcon { animation: m-spin .9s cubic-bezier(.45, .05, .55, .95) infinite; }
+#mSync.is-done #mSyncIcon { display: grid; color: var(--m-ok); animation: m-pop .5s var(--m-spring); }
+.m-badge { animation: m-pop .3s var(--m-spring); }
+
+/* גיליון תחתון: נכנס בקפיץ רך, יוצא למטה; הרקע דוהה פנימה והחוצה */
+.m-sheet[open] { animation: m-sheet-up .34s var(--m-out); }
+.m-sheet[open]::backdrop { animation: m-fade-in .24s var(--m-out); }
+.m-sheet.is-closing { animation: m-sheet-down .17s ease-in forwards; }
+.m-sheet.is-closing::backdrop { animation: m-fade-out .17s ease-in forwards; }
+@keyframes m-sheet-up { from { transform: translateY(100%); } }
+@keyframes m-sheet-down { to { transform: translateY(100%); } }
+@keyframes m-fade-out { to { opacity: 0; } }
+.m-sheet::backdrop { background: rgb(0 0 0 / .36); backdrop-filter: blur(2px); }
+.m-sheet section, .m-sheet-heading, .m-appearance-title, .m-preview { animation: m-row-in .36s var(--m-out) both; }
+.m-sheet section:nth-of-type(2) { animation-delay: 30ms; }
+.m-sheet section:nth-of-type(3) { animation-delay: 60ms; }
+.m-sheet section:nth-of-type(4) { animation-delay: 90ms; }
+.m-sheet section:nth-of-type(5) { animation-delay: 120ms; }
+.m-sheet-item > span:first-child { width: 34px; height: 34px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--accent-strong); flex: none; }
+.m-sheet-item.danger > span:first-child { background: color-mix(in srgb, var(--danger-ink) 12%, transparent); }
+.m-segment button.on { transition: background-color .2s var(--m-out), color .2s var(--m-out), box-shadow .2s var(--m-out); }
+.m-theme-preset.on { animation: m-pop .3s var(--m-spring); }
+
+/* הודעה: עולה מלמטה עם קפיץ, יוצאת בדעיכה */
+.m-toast:not([hidden]) { animation: m-toast-in .36s var(--m-spring) both; }
+.m-toast.is-out { animation: m-toast-out .2s ease-in forwards; }
+@keyframes m-toast-in { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+@keyframes m-toast-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+body[data-view="list"] .m-toast { bottom: calc(var(--safe-b) + 20px); }
+
+/* מצב ריק: סמל בהילה רכה, כותרת והסבר */
+.m-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 28px; text-align: center; color: var(--muted); }
+.m-empty-art {
+  display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 6px; border-radius: 24px; color: var(--accent-strong);
+  background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--accent) 26%, var(--page-bg)), color-mix(in srgb, var(--accent) 8%, var(--page-bg)));
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 0 0 1px var(--accent-line);
+  animation: m-float 4.5s ease-in-out infinite;
+}
+.m-empty strong { font-size: 17px; font-weight: 650; color: var(--text); }
+.m-empty p { margin: 0; max-width: 30ch; font-size: 14px; line-height: 1.6; }
+@keyframes m-float { 50% { transform: translateY(-5px) rotate(-3deg); } }
+
+/* מחוון גודל הטקסט: מסילה מעוצבת, המילוי מימין (התחלה) עד הידית */
+.m-range { -webkit-appearance: none; appearance: none; height: 28px; padding: 0; border: 0; box-shadow: none; background: transparent; direction: rtl; }
+.m-range::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 6px;
+  background: linear-gradient(to left, var(--accent) var(--fill, 50%), color-mix(in srgb, var(--accent) 16%, var(--border)) var(--fill, 50%));
+}
+.m-range::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%;
+  background: var(--page-bg); border: 2px solid var(--accent); box-shadow: 0 2px 8px rgb(0 0 0 / .2); transition: transform .18s var(--m-spring);
+}
+.m-range:active::-webkit-slider-thumb { transform: scale(1.18); }
+.m-range::-moz-range-track { height: 6px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 16%, var(--border)); }
+.m-range::-moz-range-progress { height: 6px; border-radius: 6px; background: var(--accent); }
+.m-range::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--page-bg); border: 2px solid var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .m-list > *, body[data-view] #mNoteView #page, body[data-view] #mListView, body[data-view] #mTools, .m-tool.on, .m-sheet[open], .m-sheet[open]::backdrop,
+  .m-sheet.is-closing, .m-sheet section, .m-sheet-heading, .m-appearance-title, .m-preview, .m-toast:not([hidden]), .m-toast.is-out,
+  .m-empty-art, .m-badge, .m-theme-preset.on, #mSync.is-done #mSyncIcon { animation: none !important; }
+  .m-save-dot[data-state="saving"], .m-save-dot[data-state="justsaved"] { animation-duration: .01s !important; animation-iteration-count: 1 !important; }
+  .m-row:active, .m-sheet-item:active, .m-icon-btn:active, .m-tool:active { transform: none; }
 }

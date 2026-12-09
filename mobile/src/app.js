@@ -105,13 +105,46 @@ function ask({ title, value, ok = 'אישור', danger = false, info = false }) 
   });
 }
 
+// הודעה: נכנסת מלמטה ויוצאת בדעיכה (המחלקה is-out), ולא נעלמת בבת אחת
 function toast(text, ms = 2600) {
   const el = $('mToast');
   el.textContent = text;
-  el.hidden = false;
+  el.classList.remove('is-out');
+  if (el.hidden) { el.hidden = false; }
+  else { el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } // הודעה חדשה מעל קודמת: "קפיצה" קטנה
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => { el.hidden = true; }, ms);
+  clearTimeout(toast.out);
+  toast.t = setTimeout(() => {
+    el.classList.add('is-out');
+    toast.out = setTimeout(() => { el.hidden = true; el.classList.remove('is-out'); }, REDUCED() ? 0 : 200);
+  }, ms);
 }
+const REDUCED = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// סגירת גיליון תחתון עם תנועה: יורד ונעלם, ורק אז close(). בלי תנועה (או כשכבר נסגר): מיד.
+function closeSheet(dlg, after) {
+  if (!dlg.open) { after?.(); return; }
+  if (REDUCED() || dlg.classList.contains('is-closing')) { dlg.classList.remove('is-closing'); dlg.close(); after?.(); return; }
+  dlg.classList.add('is-closing');
+  setTimeout(() => {
+    if (!dlg.classList.contains('is-closing')) return; // נפתח שוב באמצע (showSheet)
+    dlg.classList.remove('is-closing');
+    if (dlg.open) dlg.close();
+    after?.();
+  }, 170);
+}
+// פתיחה בטוחה גם באמצע סגירה מונפשת (showModal על חלון פתוח זורק שגיאה)
+function showSheet(dlg) {
+  dlg.classList.remove('is-closing');
+  if (!dlg.open) dlg.showModal();
+}
+const countLabel = (n, one, many) => (n === 1 ? one : `${n} ${many}`);
+// הבהוב חד־פעמי (למשל סנכרון שהצליח): מוסיפים מחלקה ומסירים בסוף האנימציה
+function flash(el, cls) {
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 900);
+}
+// מחוון של טווח: מילוי מצד ההתחלה (ימין בעברית) עד הידית
+const paintRange = (el) => el.style.setProperty('--fill', `${((el.value - el.min) / (el.max - el.min)) * 100}%`);
 const fmtTime = (ms) => {
   const d = new Date(ms);
   const today = new Date();
@@ -172,17 +205,32 @@ function row({ iconName, title, sub, onClick, cls = '' }) {
   return b;
 }
 
-function snippet(text, q) {
-  const body = String(text || '').replace(/^---[\s\S]*?\n---\n?/, '').replace(/<!-- TALI-OVERLAY[\s\S]*?-->/, '');
-  if (!q) return body.replace(/[#>*_`[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
+function snippet(text, q, title) {
+  let body = String(text || '').replace(/^---[\s\S]*?\n---\n?/, '').replace(/<!-- TALI-OVERLAY[\s\S]*?-->/, '');
+  // כותרת ראשונה זהה לשם המסמך כבר מוצגת בשורה; לא לחזור עליה בתקציר
+  if (title) body = body.replace(/^\s*#\s+(.+)\n?/, (line, h) => (h.trim() === title ? '' : line));
+  // תקציר נקי: בלי סימני רשימה ותיבות סימון, סימון callout, צינורות של טבלה ושורות הפרדה
+  if (!q) {
+    return body
+      .replace(/^\s*>?\s*\[![\w-]+\][+-]?\s*/gm, '')
+      .replace(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s*)?/gm, '')
+      .replace(/^\s*\|?[\s:|-]+\|[\s:|-]*$/gm, '')
+      .replace(/\|/g, ' ')
+      .replace(/!?\[\[([^\]|]*\|)?([^\]]*)\]\]/g, '$2')
+      .replace(/[#>*_`[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
+  }
   const i = body.toLowerCase().indexOf(q.toLowerCase());
   if (i < 0) return '';
   return '…' + body.slice(Math.max(0, i - 30), i + 60).replace(/\s+/g, ' ') + '…';
 }
 
-function renderList() {
+// dir: 'in' (נכנסים לתיקייה), 'out' (יוצאים ממנה), 'none' (הקלדה בחיפוש: בלי תנועה). בלי: כניסה רכה.
+function renderList({ dir = '' } = {}) {
   const list = $('mList');
   list.innerHTML = '';
+  list.dataset.enter = dir || 'fade';
+  // אחרי ציור: לכל שורה מספר לפי הסדר, לכניסה מדורגת (עד 12; השאר נכנסות יחד)
+  queueMicrotask(() => { [...list.children].forEach((el, i) => el.style.setProperty('--i', Math.min(i, 12))); });
   const q = state.query.trim();
   $('mCrumb').hidden = !!q || !state.folder;
   $('mCrumbText').textContent = state.folder || '';
@@ -193,7 +241,7 @@ function renderList() {
     for (const f of [...byName, ...byText]) {
       list.append(row({ iconName: 'file', title: noteName(f.path), sub: byName.includes(f) ? dirOf(f.path) || 'התיקייה הראשית' : snippet(f.data, q), onClick: () => openNote(f.path) }));
     }
-    if (!list.children.length) list.append(empty('לא נמצאו מסמכים'));
+    if (!list.children.length) list.append(empty('לא נמצאו מסמכים', 'search', 'החיפוש עובר על השם ועל התוכן של כל המסמכים בטלפון.'));
     return;
   }
   const { dirs, docs } = folderChildren(state.folder);
@@ -207,7 +255,7 @@ function renderList() {
     list.append(head);
     list.append(row({
       iconName: 'history', title: noteName(last.path),
-      sub: `${fmtTime(last.mtime)} · ${snippet(last.data) || 'המסמך האחרון שפתחתם'}`,
+      sub: `${fmtTime(last.mtime)} · ${snippet(last.data, '', noteName(last.path)) || 'המסמך האחרון שפתחתם'}`,
       cls: 'is-continue', onClick: () => openNote(last.path),
     }));
     promoted.add(last.path);
@@ -232,19 +280,31 @@ function renderList() {
   for (const d of dirs) {
     const path = state.folder ? `${state.folder}/${d}` : d;
     const count = notes().filter((f) => f.path.startsWith(path + '/')).length;
-    list.append(row({ iconName: 'folder', title: d, sub: `${count} מסמכים`, cls: 'is-folder', onClick: () => { state.folder = path; renderList(); } }));
+    list.append(row({ iconName: 'folder', title: d, sub: countLabel(count, 'מסמך אחד', 'מסמכים'), cls: 'is-folder', onClick: () => { state.folder = path; renderList({ dir: 'in' }); } }));
   }
   for (const f of docs) {
     if (!state.folder && promoted.has(f.path)) continue;
-    list.append(row({ iconName: 'file', title: noteName(f.path), sub: `${fmtTime(f.mtime)} · ${snippet(f.data)}`, onClick: () => openNote(f.path) }));
+    const text = snippet(f.data, '', noteName(f.path));
+    list.append(row({ iconName: 'file', title: noteName(f.path), sub: text ? `${fmtTime(f.mtime)} · ${text}` : fmtTime(f.mtime), onClick: () => openNote(f.path) }));
   }
-  if (!list.children.length) list.append(empty(notes().length ? 'התיקייה ריקה' : 'אין עדיין מסמכים.'));
+  if (!list.children.length) {
+    list.append(notes().length
+      ? empty('התיקייה ריקה', 'folder')
+      : empty('אין עדיין מסמכים', 'feather', 'מה שנכתב כאן נשמר בטלפון, גם בלי אינטרנט. אפשר גם לייבא מסמכים מהמחשב מתפריט הלוגו.'));
+  }
 }
-function empty(text) {
-  const p = document.createElement('p');
-  p.className = 'm-empty';
-  p.textContent = text;
-  return p;
+// מצב ריק: סמל רך עם הילה, כותרת והסבר קצר (במקום שורת טקסט אפורה)
+function empty(text, iconName = 'search', hint = '') {
+  const box = document.createElement('div');
+  box.className = 'm-empty';
+  const art = document.createElement('span');
+  art.className = 'm-empty-art';
+  art.innerHTML = lucide(iconName === 'feather' ? 'Feather' : iconName === 'folder' ? 'FolderOpen' : 'SearchX', 30);
+  const title = document.createElement('strong');
+  title.textContent = text;
+  box.append(art, title);
+  if (hint) { const p = document.createElement('p'); p.textContent = hint; box.append(p); }
+  return box;
 }
 
 // ===== עורך =====
@@ -261,9 +321,11 @@ async function saveNow() {
   if (!state.current || !state.dirty) return;
   const path = state.current;
   state.dirty = false;
+  $('mSaveDot').dataset.state = 'saving';
   try {
     await vault.write(path, editorApi.getMarkdown());
-    $('mSaveDot').dataset.state = 'saved';
+    // "נשמר": הנקודה מהבהבת בירוק ונעלמת (רק אם בינתיים לא הוקלד עוד)
+    if (!state.dirty && state.current === path) $('mSaveDot').dataset.state = 'justsaved';
     await loadFiles();
     scheduleAutoSync();
   } catch (error) {
@@ -583,13 +645,14 @@ async function syncNow({ quiet = false } = {}) {
       const rec = await vault.get(state.current);
       if (!rec) closeNote(); // נמחק במקור
       else if (!state.dirty && rec.data !== editorApi.getMarkdown()) editorApi.setMarkdown(rec.data);
-    } else renderList();
+    } else renderList({ dir: 'none' }); // סנכרון ברקע: בלי להריץ שוב את כניסת השורות
     const parts = [];
     if (r.uploaded) parts.push(`${r.uploaded} נשלחו`);
     if (r.downloaded) parts.push(`${r.downloaded} התקבלו`);
     if (r.conflicts.length) parts.push(`${r.conflicts.length} נשמרו כעותק (נערכו בשני המקומות)`);
     if (r.errors.length) parts.push(`${r.errors.length} נכשלו`);
     if (!quiet || parts.length) toast(parts.length ? 'סנכרון: ' + parts.join(', ') : 'הכול מסונכרן');
+    flash($('mSync'), 'is-done');
     delete $('mSync').dataset.auth;
   } catch (error) {
     if (error?.code === 'AUTH') {
@@ -755,6 +818,7 @@ function renderAppearanceControls() {
   const colors = colorsForMobilePrefs(mobilePrefs, darkQuery.matches);
   $('mAccent').value = mobilePrefs.accent || colors.accent;
   $('mFontSize').value = String(mobilePrefs.fontSize);
+  paintRange($('mFontSize'));
   $('mFontSizeValue').textContent = `${mobilePrefs.fontSize}px`;
   $('mAppearanceSummary').textContent = `${mobileThemeLabel(mobilePrefs)} · ${mobilePrefs.density === 'compact' ? 'רשימה' : 'כרטיסים'} · ${mobilePrefs.fontSize}px`;
 }
@@ -762,12 +826,12 @@ function renderAppearanceControls() {
 function openAppearance() {
   $('mSheet').close();
   renderAppearanceControls();
-  $('mAppearance').showModal();
+  showSheet($('mAppearance'));
 }
 
 function closeAppearance({ returnToControl = false } = {}) {
-  if ($('mAppearance').open) $('mAppearance').close();
-  if (returnToControl) openSheet('control');
+  if (returnToControl) { if ($('mAppearance').open) $('mAppearance').close(); openSheet('control'); return; }
+  closeSheet($('mAppearance'));
 }
 
 // ===== תפריטים (לוגו: הגדרות וקבצים; שלוש נקודות: המסמך) =====
@@ -786,7 +850,7 @@ async function openSheet(mode = 'control') {
   $('mSheetTitle').textContent = documentMode ? 'פעולות במסמך' : 'הגדרות וקבצים';
   $('mSheetSubtitle').textContent = documentMode ? noteName(state.current || '') : 'תצוגה, סנכרון, ייבוא וייצוא';
   renderAppearanceControls();
-  $('mSheet').showModal();
+  showSheet($('mSheet'));
 }
 
 // ===== התקנה כאפליקציה (מסך הבית, מסך מלא, בלי שורת הכתובת) =====
@@ -823,7 +887,7 @@ async function install() {
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; renderInstall(); });
 window.addEventListener('appinstalled', () => { installPrompt = null; renderInstall(); toast('Tali הותקנה. מעכשיו פותחים אותה ממסך הבית'); });
 matchMedia('(display-mode: standalone)').addEventListener?.('change', renderInstall);
-$('mSheet').addEventListener('click', (e) => { if (e.target === $('mSheet')) $('mSheet').close(); });
+$('mSheet').addEventListener('click', (e) => { if (e.target === $('mSheet')) closeSheet($('mSheet')); });
 
 // ===== חיווט =====
 setIcon($('mBack'), 'chevronRight', 22);
@@ -846,8 +910,8 @@ $('mDriveConnect').addEventListener('click', connectDrive);
 $('mDriveDisconnect').addEventListener('click', disconnectDrive);
 $('mMenu').addEventListener('click', () => openSheet('document'));
 $('mCapture').addEventListener('click', createQuickNote);
-$('mCrumbUp').addEventListener('click', () => { state.folder = dirOf(state.folder); renderList(); });
-$('mSearch').addEventListener('input', (e) => { state.query = e.target.value; renderList(); });
+$('mCrumbUp').addEventListener('click', () => { state.folder = dirOf(state.folder); renderList({ dir: 'out' }); });
+$('mSearch').addEventListener('input', (e) => { state.query = e.target.value; renderList({ dir: 'none' }); });
 $('mImportFiles').addEventListener('change', (e) => { $('mSheet').close(); importFiles([...e.target.files]); e.target.value = ''; });
 $('mImportDir').addEventListener('change', (e) => { $('mSheet').close(); importFiles([...e.target.files]); e.target.value = ''; });
 $('mExportAll').addEventListener('click', exportBackup);
@@ -860,12 +924,20 @@ $('mRename').addEventListener('click', async () => {
   const name = await ask({ title: 'שם חדש', value: noteName(state.current), ok: 'שמירה' });
   if (!name || name === noteName(state.current)) return;
   await saveNow();
-  const to = (dirOf(state.current) ? dirOf(state.current) + '/' : '') + name.replace(/[\\/:*?"<>|]/g, '') + '.md';
+  const clean = name.replace(/[\\/:*?"<>|#^[\]]/g, '').trim();
+  if (!clean) { toast('השם לא יכול להכיל רק תווים אסורים'); return; }
+  const to = (dirOf(state.current) ? dirOf(state.current) + '/' : '') + clean + '.md';
+  if (to === state.current) return;
   if (state.files.some((f) => f.path === to)) { toast('כבר יש מסמך בשם הזה'); return; }
   await vault.rename(state.current, to);
   await loadFiles();
   state.current = to;
   $('mTitle').textContent = noteName(to);
+  // הכתובת (#נתיב) מתעדכנת, כדי שרענון לא יחפש את השם הישן
+  history.replaceState({ note: to }, '', '#' + encodeURIComponent(to));
+  await meta.set('lastOpen', to);
+  scheduleAutoSync();
+  toast('השם שונה');
 });
 $('mDelete').addEventListener('click', async () => {
   $('mSheet').close();
@@ -877,7 +949,7 @@ $('mDelete').addEventListener('click', async () => {
   closeNote();
   scheduleAutoSync();
 });
-$('mSheetClose').addEventListener('click', () => $('mSheet').close());
+$('mSheetClose').addEventListener('click', () => closeSheet($('mSheet')));
 $('mAppearanceOpen').addEventListener('click', openAppearance);
 $('mAppearanceBack').addEventListener('click', () => closeAppearance({ returnToControl: true }));
 $('mAppearanceDone').addEventListener('click', () => closeAppearance());
@@ -895,7 +967,7 @@ $('mInstallItem').addEventListener('click', install);
 $('mInstallClose').addEventListener('click', () => {
   try { localStorage.setItem(INSTALL_DISMISSED, '1'); } catch { /* פס שנסגר יחזור בפתיחה הבאה */ }
   $('mInstall').hidden = true;
-  toast('אפשר להתקין גם מהתפריט (שלוש הנקודות)');
+  toast('אפשר להתקין גם מתפריט הלוגו, למעלה');
 });
 renderInstall();
 renderAppearanceControls();
