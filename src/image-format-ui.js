@@ -174,6 +174,12 @@ export function pictureToolbar(tools, owner, opts) {
       L('break-left', 'מעל ומתחת לטקסט, בשמאל', 'alignLeft'),
       'sep',
       opts.onFree && { label: 'לפני הטקסט (מיקום חופשי על הדף)', icon: 'move', checked: false, run: () => opts.onFree() },
+    ] : opts.textWrap ? [
+      // 13.5: תמונה חופשית שהטקסט ממשיך מתחתיה (תופסת שורות), או שמכסה את הטקסט
+      { label: 'בשורה עם הטקסט (החזרה לטקסט)', icon: 'picLayout', checked: false, run: () => opts.onInline?.() },
+      'sep',
+      { label: 'חופשי, הטקסט ממשיך מתחת לתמונה', icon: 'alignCenter', checked: opts.textWrap.get() === 'push', run: () => opts.textWrap.set('push') },
+      { label: 'חופשי, לפני הטקסט (מכסה אותו)', icon: 'move', checked: opts.textWrap.get() === 'over', run: () => opts.textWrap.set('over') },
     ] : [
       { label: 'בשורה עם הטקסט (החזרה לטקסט)', icon: 'picLayout', checked: false, run: () => opts.onInline?.() },
       { label: 'לפני הטקסט (מיקום חופשי)', icon: 'move', checked: true, run: () => {} },

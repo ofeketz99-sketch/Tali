@@ -42,6 +42,10 @@ export const DEFAULTS = {
   completedTasksAtBottom: false,
   smartSymbols: true, // 8.8: -> לחץ, != ל־≠ וכו' בזמן ההקלדה
   mathEnglishKeys: true, // 10.3: בחלונית הנוסחה המקלדת כותבת באנגלית גם כשהיא בעברית
+  // 13.5: תמונה חופשית (הודבקה או נגררה לדף): push = הטקסט ממשיך מתחתיה (התמונה תופסת שורות), over = מכסה אותו
+  imageTextWrap: 'push',
+  imageTextGap: 8,        // פיקסלים בין התמונה לטקסט שמתחתיה
+  lineNumbers: 'off',     // 13.5: off | all (כל שורה, גם ריקה ושורות שתמונה תופסת) | text (רק שורות עם טקסט)
   // 8.0: הקו שמפריד בין משימות פתוחות לשבוצעו (task-layout.js, CompletedDivider)
   doneDividerStyle: 'solid',  // solid | dashed | dotted | double | none
   doneDividerColor: 'muted',  // accent | muted | text (muted = הקו העדין שהיה עד 8.0)
@@ -371,6 +375,11 @@ function buildDialog() {
       row('גודל', 'אפשר להגדיל גם מעבר לכותרת H1', range('docTitleSize', 20, 64, 1, (v) => v + 'px')),
       row('סגנון', null, seg('docTitleStyle', [['clean', 'נקי'], ['strong', 'מודגש'], ['underline', 'קו צבע'], ['label', 'תווית']])),
       el('div', { class: 'preview preview-title' }, el('div', { class: 'doc-title-preview' }, 'שם המסמך לדוגמה'))),
+    card('תמונות על הדף',
+      row('טקסט ליד תמונה חופשית', 'תמונה שהודבקה או נגררה לדף. "ממשיך מתחתיה": התמונה תופסת שורות, וטקסט לא נעלם מאחוריה. לכל תמונה אפשר לבחור אחרת בכפתור "פריסה" שלה', seg('imageTextWrap', [['push', 'הטקסט ממשיך מתחתיה'], ['over', 'התמונה מכסה את הטקסט']])),
+      row('רווח בין התמונה לטקסט', null, range('imageTextGap', 0, 40, 2, (v) => v + 'px'))),
+    card('מספרי שורות',
+      row('מספרי שורות', 'בשולי הדף, לכל שורה כפי שהיא נראית. "כל השורות" סופר גם שורות ריקות ואת השורות שתמונה תופסת', seg('lineNumbers', [['off', 'בלי'], ['all', 'כל השורות'], ['text', 'רק שורות עם טקסט']]))),
     card('הקלדה',
       row('סימנים חכמים', 'בזמן ההקלדה: ‎-> ‎<- ‎=> ‎!= ‎>= ‎<= ‎+-‎ הופכים לחץ ולסימן המתאים. Backspace מיד אחרי מחזיר', check('smartSymbols')),
       row('אנגלית בחלונית הנוסחה', 'בתיבת ה־LaTeX כל מקש כותב את התו שלו במקלדת אנגלית, גם כשהמקלדת בעברית. שפת המקלדת עצמה לא משתנה', check('mathEnglishKeys'))),

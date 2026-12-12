@@ -3145,3 +3145,24 @@ body:has(> .tb-menu:not(.from-bubble), > .cm-layer) .tb-bubble { visibility: hid
 .hc-ghost:hover .hc-create { color: var(--accent); }
 .ghost-row .vd-name { cursor: pointer; }
 .ghost-row .vd-name:hover { color: var(--accent-strong); }
+
+/* ===== 13.5: הטקסט ממשיך מתחת לתמונה חופשית (wrap-spacers.js) ===== */
+/* הרווח שמוריד גוש טקסט אל מתחת לתמונה. תצוגה בלבד; הגובה נקבע בקוד */
+.ProseMirror > .tali-wrap-spacer { display: block; margin: 0; padding: 0; user-select: none; pointer-events: none; }
+
+/* ===== 13.5: מספרי שורות בשולי הדף (line-numbers.js) ===== */
+.line-numbers { position: absolute; top: 0; bottom: 0; width: 40px; pointer-events: none; z-index: 1; }
+.line-numbers[data-side="right"] { right: 6px; }
+.line-numbers[data-side="left"] { left: 6px; }
+.line-numbers[hidden] { display: none; }
+.line-numbers .ln {
+  position: absolute; inset-inline: 0; display: flex; align-items: center;
+  font: 500 11px/1 var(--font-ui, "Rubik", "Segoe UI", sans-serif); color: var(--faint);
+  font-variant-numeric: tabular-nums; direction: ltr; user-select: none;
+}
+.line-numbers[data-side="right"] .ln { justify-content: flex-start; padding-left: 4px; }
+.line-numbers[data-side="left"] .ln { justify-content: flex-end; padding-right: 4px; }
+.line-numbers .ln.blank { opacity: .6; }
+:root[data-page="flat"] .line-numbers { width: 24px; }
+:root[data-page="flat"] .line-numbers[data-side="right"] { right: 0; }
+:root[data-page="flat"] .line-numbers[data-side="left"] { left: 0; }

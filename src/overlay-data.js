@@ -85,6 +85,8 @@ export function cleanOverlayObjects(input, { parts = false } = {}) {
         ...(crop ? { crop } : {}),
         ...(Array.isArray(object.styles) && object.styles.some((s) => IMAGE_STYLES.includes(s))
           ? { styles: IMAGE_STYLES.filter((s) => object.styles.includes(s)) } : {}),
+        // 13.5: push = הטקסט ממשיך מתחת לתמונה, over = התמונה מכסה אותו. בלי = לפי ההגדרה הכללית
+        ...(object.textWrap === 'push' || object.textWrap === 'over' ? { textWrap: object.textWrap } : {}),
       });
     } else if (object.kind === 'drawing') {
       const children = cleanOverlayObjects(object.parts, { parts: true });

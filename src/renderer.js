@@ -19,6 +19,9 @@ import { normalizeToolbar } from './toolbar-layout.js';
 import { usesCompactToolbar } from './editor-behavior.js';
 import { openPaint } from './paint.js';
 import { createPageOverlay } from './page-overlay.js';
+import { WrapSpacers, wrapKey, currentSpacers } from './wrap-spacers.js';
+import { sameSpacers } from './text-wrap.js';
+import { createLineNumbers } from './line-numbers.js';
 import { icon, lucide } from './icons.js';
 import { setupHoverPreview } from './hover-preview.js';
 import { openGraph, openGhosts, openTags, openTasks, openRecent } from './vault-views.js';
@@ -401,10 +404,54 @@ const overlayAnchors = {
     for (const b of topBlocks()) if (blockKey(b.node) === t && seen++ === n) return b.pos;
     return null;
   },
+  // 13.5: הטקסט ממשיך מתחת לתמונה חופשית (text-wrap.js). measure: הגושים העליונים, עם המקום הטבעי של כל
+  // אחד (n: בלי הרווח שלפניו). naturalTop: אותו דבר לגוש אחד. setSpacers: הרווחים בעורך (wrap-spacers.js).
+  measure() {
+    const view = editorApi.editor.view;
+    const out = [];
+    let prev = null;
+    for (const b of topBlocks()) {
+      const el = view.nodeDOM(b.pos);
+      if (!el || el.nodeType !== 1) continue;
+      const r = el.getBoundingClientRect();
+      const m = blockMargins(el, prev);
+      const n = naturalOf(el, r, m);
+      out.push({ pos: b.pos, n, h: r.height, left: r.left, right: r.right, c: Math.min(m.mb, m.mt), e: r.top - n });
+      prev = el;
+    }
+    return out;
+  },
+  naturalTop(pos) {
+    const el = editorApi.editor.view.nodeDOM(pos);
+    if (!el || el.nodeType !== 1) return null;
+    let prev = el.previousElementSibling;
+    if (prev?.classList.contains('tali-wrap-spacer')) prev = prev.previousElementSibling;
+    return naturalOf(el, el.getBoundingClientRect(), blockMargins(el, prev));
+  },
+  setSpacers(list) {
+    const { editor } = editorApi;
+    if (editor.isDestroyed || sameSpacers(currentSpacers(editor.state), list)) return;
+    editor.view.dispatch(editor.state.tr.setMeta(wrapKey, list).setMeta('addToHistory', false));
+  },
 };
+// המרווחים בין גוש לגוש שלפניו מתמזגים (margin collapse), אבל לא כשיש ביניהם רווח: לכן המקום הטבעי
+// של גוש עם רווח לפניו הוא ראש הרווח ועוד מה שהמרווח שלו גדול משל הקודם.
+function blockMargins(el, prev) {
+  const mt = parseFloat(getComputedStyle(el).marginTop) || 0;
+  const mb = prev && prev.nodeType === 1 ? parseFloat(getComputedStyle(prev).marginBottom) || 0 : 0;
+  return { mt, mb };
+}
+function naturalOf(el, rect, { mt, mb }) {
+  const sp = el.previousElementSibling;
+  if (!sp?.classList.contains('tali-wrap-spacer')) return rect.top;
+  return sp.getBoundingClientRect().top + Math.max(0, mt - mb);
+}
+editorApi.editor.registerPlugin(WrapSpacers);
 const pageOverlay = createPageOverlay({
   page: $('page'), onChange: noteChanged,
   anchors: overlayAnchors,
+  // 13.5: הטקסט ממשיך מתחת לתמונה חופשית, או שהיא מכסה אותו (הגדרות: כתיבה ודף)
+  wrap: { mode: () => (getPrefs().imageTextWrap === 'over' ? 'over' : 'push'), gap: () => getPrefs().imageTextGap },
   // 7.8: תמונה חופשית. ![[...]] נפתרת כמו בעורך; ![](נתיב) יחסית להערה ואז לתיקייה הראשית
   resolveImage: (o) => overlayImageUrls(o),
   // 8.3: לחיצה על הטקסט בכלי הבחירה מחזירה לכתיבה בדיוק בנקודה שנלחצה
@@ -479,6 +526,26 @@ function freeImage({ ref, src, alt, rect, pos, format }) {
 editorApi.setOverlayController(pageOverlay);
 // 11.8: כל עריכה במסמך מזיזה את העוגנים יחד עם הגושים (Enter מעל שרטוט מוריד אותו)
 editorApi.editor.on('transaction', ({ transaction }) => { if (transaction.docChanged) pageOverlay.mapAnchors(transaction.mapping); });
+// 13.5: מספרי שורות בשולי הדף (line-numbers.js). מתעדכנים בכל שינוי במסמך, ברווחים שמתחת לתמונות
+// (שינוי גובה של העורך) ובשינוי הגדרות.
+const lineNumbers = createLineNumbers({
+  page: $('page'),
+  editorEl: editorApi.editor.view.dom,
+  mode: () => getPrefs().lineNumbers,
+  active: () => !!state.currentPath && !state.canvas && !editorApi.isRaw(),
+  side: () => (getPrefs().textDir === 'ltr' ? 'left' : 'right'),
+});
+editorApi.editor.on('transaction', ({ transaction }) => {
+  if (transaction.docChanged || transaction.getMeta(wrapKey)) lineNumbers.schedule();
+});
+// 13.5: שינוי בהגדרה "טקסט ליד תמונה חופשית": הבסיס של העיגון משתנה, ולכן עיגון מחדש מהמקום הנוכחי
+let wrapModePref = null;
+onPrefsChange((p) => {
+  const now = p.imageTextWrap === 'over' ? 'over' : 'push';
+  if (wrapModePref && wrapModePref !== now) pageOverlay.refreshWrap(true); else pageOverlay.refreshWrap(false);
+  wrapModePref = now;
+  lineNumbers.schedule();
+});
 const useOverlay = (tool) => {
   if (!state.currentPath) { setStatus('קודם פותחים מסמך'); return; }
   if (editorApi.isRaw()) { setStatus('עבור לתצוגה המעוצבת כדי לשרטט על הדף'); return; }

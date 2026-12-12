@@ -17,6 +17,7 @@ import { freehandSvgPath, smoothSvgStroke, simplifyStroke } from './stroke-smoot
 import { dragShape, bboxOf, bboxOfMany, resizeBox, fitToBox, moveLineEnd, eraseFromStroke } from './overlay-geometry.js';
 import { cleanFormat, visibleRatio } from './image-format.js';
 import { renderPicture, pictureToolbar, closeMenus } from './image-format-ui.js';
+import { computeWrap } from './text-wrap.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const shapeKinds = ['pen', 'line', 'arrow', 'rect', 'ellipse', 'drawing']; // 11.6: drawing = שרטוט ממוזג (ישות אחת)
@@ -89,7 +90,9 @@ const closedStrokePath = (points, weight = 3) => {
 // onEditImage(object): 'עריכת הציור' בתמונה חופשית (ציור שמור); isDrawingImage(object): האם להציג את הכפתור.
 // 11.8: anchors (renderer.js, optional; TALI Mobile has none): ties every item to the text block above it.
 //   blockAt(clientY) -> { pos, top } | null, topOf(pos) -> clientTop | null, keyOf(pos) -> { t, n } | null, find(t, n) -> pos | null
-export function createPageOverlay({ page, onChange, resolveImage, onReturnImage, onTextClick, onConvertToImage, onEditImage, isDrawingImage, anchors = null }) {
+// 13.5: wrap (renderer.js, optional): { mode() -> 'push' | 'over', gap() -> px }. 'push' = free images take up lines:
+//   text that would fall behind an image moves below it (text-wrap.js). Needs anchors.measure / setSpacers / naturalTop.
+export function createPageOverlay({ page, onChange, resolveImage, onReturnImage, onTextClick, onConvertToImage, onEditImage, isDrawingImage, anchors = null, wrap = null }) {
   let objects = [], mode = null, session = false, enabled = false, drawing = null;
   // 8.3: בחירה מרובה. selection מחזיק מזהים; selected (לתאימות לקוד הקיים) הוא הראשון שבהם, או null.
   let selection = new Set();
@@ -161,6 +164,7 @@ export function createPageOverlay({ page, onChange, resolveImage, onReturnImage,
   const notify = ({ typing = false } = {}) => {
     if (!enabled) return;
     reanchorChanged(); // 11.8
+    if (wrapping) scheduleRelayout(); // 13.5: תמונה שזזה או שינתה גודל מזיזה את הטקסט שמתחתיה
     const now = JSON.stringify(objects);
     if (now !== snapshot) {
       const merge = typing && Date.now() < typingUntil;
@@ -394,12 +398,17 @@ export function createPageOverlay({ page, onChange, resolveImage, onReturnImage,
   const anchorPos = new WeakMap(); // ישות -> מיקום הגוש במסמך
   const laidY = new WeakMap();     // ישות -> y אחרי העיגון או הסידור האחרון (שינוי אחר = המשתמש הזיז)
   const anchorable = (o) => !!anchors && o.kind !== 'comment' && !o.fixed;
+  // 13.5: תמונה שהטקסט ממשיך מתחתיה. textWrap בתמונה עצמה גובר על ההגדרה הכללית.
+  const wrapping = !!(anchors?.measure && anchors?.setSpacers && wrap);
+  const wraps = (o) => wrapping && o.kind === 'image' && (o.textWrap || wrap.mode()) === 'push';
   let pointerDown = false, relayoutWaiting = false, relayoutFrame = 0;
   window.addEventListener('pointerdown', () => { pointerDown = true; }, true);
   window.addEventListener('pointerup', () => { pointerDown = false; if (relayoutWaiting) scheduleRelayout(); }, true);
   window.addEventListener('pointercancel', () => { pointerDown = false; }, true);
   window.addEventListener('resize', () => scheduleRelayout());
-  function anchorObject(o) {
+  // natural: למדוד מהמקום הטבעי של הגוש גם כשהתמונה לא דוחפת טקסט (במעבר בין המצבים, 13.5: אחרי המעבר הרווח
+  // שהיה בגללה נעלם, והגוש חוזר למקומו הטבעי)
+  function anchorObject(o, { natural = null } = {}) {
     if (!anchorable(o)) { anchorPos.delete(o); if (!anchors || o.fixed) delete o.anchor; return; }
     const top = page.getBoundingClientRect().top;
     let b;
@@ -408,7 +417,10 @@ export function createPageOverlay({ page, onChange, resolveImage, onReturnImage,
     if (!hit) return;
     const key = anchors.keyOf(hit.pos) || { t: '', n: 0 };
     anchorPos.set(o, hit.pos);
-    o.anchor = { t: key.t, n: key.n, dy: r1(top + o.y * scale - hit.top) };
+    // 13.5: תמונה שהטקסט עוקף נמדדת מהמקום הטבעי של הגוש (בלי הרווח שלפניו), כי הרווח הזה קיים בגללה.
+    // הגוש עצמו נבחר לפי מה שרואים (blockAt), כדי ששורה שכבר ירדה מתחת לתמונה תישאר שם אחרי הזזה קטנה.
+    const base = (natural ?? wraps(o)) && anchors.naturalTop ? (anchors.naturalTop(hit.pos) ?? hit.top) : hit.top;
+    o.anchor = { t: key.t, n: key.n, dy: r1(top + o.y * scale - base) };
     laidY.set(o, o.y);
   }
   function resolveAnchor(o) {
@@ -420,14 +432,17 @@ export function createPageOverlay({ page, onChange, resolveImage, onReturnImage,
     return null;
   }
   function relayout() {
-    if (!anchors || !enabled || !objects.length) return;
+    if (!anchors || !enabled) return;
+    if (!objects.length) { if (wrapping) anchors.setSpacers([]); return; }
     if (pointerDown || drawing) { relayoutWaiting = true; return; }
     relayoutWaiting = false;
     applyScale();
-    const top = page.getBoundingClientRect().top;
+    const pageRect = page.getBoundingClientRect();
+    const top = pageRect.top;
     const moved = [];
+    if (wrapping) layoutWrap(pageRect, moved);
     for (const o of objects) {
-      if (!anchorable(o)) continue;
+      if (!anchorable(o) || wraps(o)) continue;
       const pos = o.anchor ? resolveAnchor(o) : null;
       if (pos == null) { anchorObject(o); continue; }
       const y = r1((anchors.topOf(pos) + o.anchor.dy - top) / scale);
@@ -444,6 +459,33 @@ export function createPageOverlay({ page, onChange, resolveImage, onReturnImage,
       }
     }
     drawHandles(); fitPage(); scheduleLinks();
+  }
+  // 13.5: התמונות שהטקסט עוקף: הרווחים בעורך (wrap-spacers.js) ומיקום התמונות, בחישוב אחד (text-wrap.js).
+  // אחרי שהרווחים משתנים העורך משנה גובה, ה־ResizeObserver מפעיל סידור נוסף, והמדידה השנייה כבר זהה: אין לולאה.
+  function layoutWrap(pageRect, moved) {
+    const list = objects.filter(wraps);
+    if (!list.length) { anchors.setSpacers([]); return; }
+    const blocks = anchors.measure();
+    const index = new Map(blocks.map((b, i) => [b.pos, i]));
+    const items = [];
+    for (const o of list) {
+      let a = -1;
+      if (anchorable(o)) {
+        if ((o.anchor ? resolveAnchor(o) : null) == null) anchorObject(o);
+        const pos = anchorPos.get(o);
+        if (o.anchor && pos != null && index.has(pos)) a = index.get(pos);
+      }
+      items.push({ id: o.id, o, anchor: a, dy: o.anchor?.dy ?? 0, top: pageRect.top + o.y * scale, h: (o.height || 0) * scale,
+        left: pageRect.left + o.x * scale, right: pageRect.left + (o.x + (o.width || 0)) * scale });
+    }
+    const { spacers, tops } = computeWrap({ blocks, items, gap: Math.max(0, Number(wrap.gap()) || 0) });
+    for (const it of items) {
+      if (it.anchor < 0) continue;
+      const y = r1((tops[it.id] - pageRect.top) / scale);
+      if (Number.isFinite(y) && Math.abs(y - it.o.y) > 0.05) { it.o.y = y; moved.push(it.o); }
+      laidY.set(it.o, it.o.y);
+    }
+    anchors.setSpacers(spacers);
   }
   function scheduleRelayout() {
     if (!anchors || relayoutFrame) return;
@@ -1698,6 +1740,15 @@ export function createPageOverlay({ page, onChange, resolveImage, onReturnImage,
       natural: () => natural,
       layout: 'free',
       onInline: backToText,
+      // 13.5: לכל תמונה: הטקסט ממשיך מתחתיה או שהיא מכסה אותו. שווה להגדרה הכללית = בלי ערך (עוקב אחריה)
+      textWrap: wrapping ? {
+        get: () => object.textWrap || wrap.mode(),
+        set: (v) => {
+          if (v === wrap.mode()) delete object.textWrap; else object.textWrap = v;
+          if (anchorable(object)) anchorObject(object, { natural: true });
+          notify();
+        },
+      } : null,
       size: () => ({ w: object.width, h: object.height }),
       setSize: (w) => {
         const ratio = object.width / Math.max(1, object.height);
@@ -2114,10 +2165,17 @@ export function createPageOverlay({ page, onChange, resolveImage, onReturnImage,
       if (!enabled) { stopPlacement(); stopLinking(); hoverId = null; }
       if (!enabled && editing) exitDrawing({ quiet: true });
       if (!enabled) { mode = null; session = false; setSelection([]); drawing = null; sessionPen = null; marquee = null; closeMenus(); }
+      if (!enabled && wrapping) anchors.setSpacers([]); // 13.5
       render();
       if (enabled) requestAnimationFrame(() => scheduleRelayout());
     },
     mapAnchors, // 11.8: editor transactions (renderer.js)
+    // 13.5: ההגדרה של טקסט ותמונות חופשיות השתנתה: עיגון מחדש מהמקום הנוכחי (בסיס המדידה משתנה), ואז סידור
+    refreshWrap: (reanchor = true) => {
+      if (!anchors || !enabled) return;
+      if (reanchor) for (const o of objects) if (o.kind === 'image' && anchorable(o)) anchorObject(o, { natural: true });
+      scheduleRelayout();
+    },
     setMode: (next) => setMode(next),
     inSession: () => enabled && session,
     getPageWidth: () => PW(),
