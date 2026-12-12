@@ -37,7 +37,7 @@
           </svg>
           <span>הורדה ל־Windows</span>
         </a>
-        <p class="download-meta">גרסה <bdi dir="ltr"><!-- VERSION:START -->13.4<!-- VERSION:END --></bdi></p>
+        <p class="download-meta">גרסה <bdi dir="ltr"><!-- VERSION:START -->13.5<!-- VERSION:END --></bdi></p>
 
         <!-- TALI Mobile היא אפליקציית רשת (PWA) בכתובת /app, ש־Netlify בונה (netlify.toml). אין קובץ להורדה לטלפון. -->
         <a class="mobile-button" href="app/">
@@ -60,6 +60,19 @@
       <!-- NOTES:START -->
       <article class="note">
         <header>
+          <span class="ver">13.5</span>
+          <h3>תמונה מודבקת תופסת שורות, ומספרי שורות</h3>
+          <time datetime="2026-12-12">12.12.2026</time>
+        </header>
+        <ul>
+          <li><strong>הבאג:</strong> תמונה שהודבקה (או נגררה) לדף היא תמונה חופשית מעל הטקסט, ולכן במסמך ריק הטקסט שהתחלת לכתוב בשורה 1 יכול היה להיות מוסתר מאחוריה.</li>
+          <li><strong>התיקון: התמונה תופסת שורות.</strong> גוש טקסט (פסקה, כותרת, רשימה) שהיה נופל מאחורי תמונה חופשית יורד אל מתחתיה, כמו "מעל ומתחת לטקסט" בוורד.</li>
+          <li><strong>תצוגה בלבד:</strong> הרווח הוא Decoration בעורך (<code>wrap-spacers.js</code>), לא שורות ריקות בקובץ.</li>
+          <li><strong>הגדרות ← כתיבה ודף ← "תמונות על הדף":</strong> "הטקסט ממשיך מתחתיה" (ברירת המחדל) או "התמונה מכסה את הטקסט" (כמו עד 13.4), ו"רווח בין התמונה לטקסט" (0–40px, ברירת מחדל 8).</li>
+        </ul>
+      </article>
+      <article class="note">
+        <header>
           <span class="ver">13.4</span>
           <h3>הגרף מתסדר מחדש כשמשנים את הכוחות</h3>
           <time datetime="2026-12-09">09.12.2026</time>
@@ -80,17 +93,6 @@
           <li><strong>באגים בטלפון:</strong></li>
           <li><strong>תנועה וחיוויים בטלפון:</strong> השורות נכנסות בדירוג (ומהצד בכניסה וביציאה מתיקייה.</li>
           <li><strong>ייפוי בטלפון:</strong> מצב ריק עם סמל והסבר ("אין עדיין מסמכים", "התיקייה ריקה", "לא נמצאו מסמכים").</li>
-        </ul>
-      </article>
-      <article class="note">
-        <header>
-          <span class="ver">13.2</span>
-          <h3>הדבקת טקסט מ־PowerPoint ווורד מדביקה טקסט</h3>
-          <time datetime="2026-12-03">03.12.2026</time>
-        </header>
-        <ul>
-          <li><strong>הבאג:</strong> העתקה מתיבת טקסט ב־PowerPoint (וגם מוורד, אקסל ו־OneNote) הודבקה לפעמים כתמונה של הטקסט.</li>
-          <li><strong>התיקון:</strong> כשיש בלוח טקסט (רגיל או HTML עם טקסט), ההדבקה היא הדבקת טקסט רגילה (<code>hasPastedText</code> ב־<code>paste-images.js</code>).</li>
         </ul>
       </article>
       <!-- NOTES:END -->
