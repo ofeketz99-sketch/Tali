@@ -42,7 +42,7 @@
 
 **למה `drive` ולא `drive.file`:** `drive.file` רואה רק קבצים שהאפליקציה עצמה יצרה, ולא את הכספת הקיימת. `drive` נותן גישה לכל ה־Drive של החשבון; בפועל האפליקציה נוגעת רק בתיקייה שנבחרה. במצב Testing Google מציג אזהרה "האפליקציה לא אומתה" בהתחברות; זה צפוי.
 
-**הכתובת (מ־22.11.2026): https://taliwrite.netlify.app/app/** — Netlify (האתר `taliwrite`) בונה אותה מ־`main` בכל push (`netlify.toml`). ב־Google Cloud: JavaScript origin `https://taliwrite.netlify.app`, Redirect URI `https://taliwrite.netlify.app/app/oauth.html`. בחשבון Netlify יש מכסת קרדיטים חודשית וכל build עולה ממנה: שינוי בתיעוד בלבד אפשר לדחוף עם `[skip netlify]` בהודעת ה־commit.
+**הכתובת (מ־23.12.2026): https://main--taliwrite.netlify.app/app/** — נבנית מ־`main` בכל push (`netlify.toml`), וזו הכתובת שהמשתמש עובד בה. https://taliwrite.netlify.app/app/ נבנית רק מ־`production`, כשהמשתמש מבקש לפרסם. ב־Google Cloud צריך את שתי הכתובות: JavaScript origins `https://main--taliwrite.netlify.app` ו־`https://taliwrite.netlify.app`, ו־Redirect URIs `https://main--taliwrite.netlify.app/app/oauth.html` ו־`https://taliwrite.netlify.app/app/oauth.html`.
 
 **לטלפון צריך כתובת HTTPS קבועה** (Google לא מקבל http חוץ מ־localhost, ו־PWA צריך HTTPS). ראו "אחסון באינטרנט" בהחלטות הפתוחות.
 
