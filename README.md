@@ -47,7 +47,7 @@ npm start
 | `npm run watch` | בנייה מתמשכת בזמן פיתוח (רענון חלון עם Ctrl+R) |
 | `npm test` | בדיקות יחידה |
 | `npm run check` | בדיקת תחביר, בנייה ובדיקות. להריץ לפני כל commit |
-| `npm run splash:emblem` | בנייה מחדש של הסמל בפתיח מ־`build/icon.png` |
+| `npm run splash:emblem` | הפרדת הסמל הקודם מהריבוע. לא מתאים לסמל הזכוכית הנוכחי |
 
 ## מסמכים
 
