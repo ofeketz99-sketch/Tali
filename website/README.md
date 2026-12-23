@@ -10,12 +10,9 @@
 
 ## ענפי Git ו-Netlify
 
-- `main`: ענף האתר הראשי; Netlify מפרסם אותו בכתובת הרגילה.
-- `dev`: ענף הפיתוח (אותיות קטנות, בדומה ל-RONNY); Netlify מפרסם אותו אוטומטית בכתובת נפרדת `dev--<site-name>.netlify.app`.
-- מפתחים ושומרים שינויים ב-`dev`, וממזגים ל-`main` רק כאשר הגרסה מוכנה לפרסום.
-- הגדרת Netlify: Production branch = `main`, Branch deploys = `dev` בלבד. אפשר לכבות Deploy Previews כדי להימנע מבניות נוספות שאינן נדרשות.
-- אין פקודת `ignore` ב-`netlify.toml` שחוסמת את פריסות `dev`. כל push ל-`dev` עשוי להפעיל פריסה ולצרוך קרדיטים ב-Netlify. פיתוח מקומי אינו מחייב פריסה.
-- ענף `DEV` (באותיות גדולות) הוא ענף ישן שנוצר בתחילה. העבודה החדשה באתר צריכה להתבצע ב-`dev` בלבד.
+- `main`: הענף שעובדים ושומרים בו. כל push אליו יוצר גרסת בדיקה בכתובת `main--taliwrite.netlify.app`.
+- `production`: הענף שממנו Netlify מפרסם את הכתובת הרגילה, `taliwrite.netlify.app`. כל פרסום עולה 15 קרדיטים, ולכן מעדכנים אותו רק כשהמשתמש מבקש לפרסם: `git fetch origin` ואז `git push origin origin/main:production`.
+- הגדרת Netlify: Production branch = `production`, Branch deploys = `main` בלבד, בלי Deploy Previews.
 
 ## כפתור ההורדה
 

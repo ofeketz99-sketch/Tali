@@ -70,7 +70,7 @@
 
 ## Git ו־GitHub
 
-- המאגר פרטי: https://github.com/ofeketz99-sketch/Tali. `main` הוא הענף היציב; משגר הפיתוח עוקב אחרי `desktop-dev` כדי ששני מחשבי הפיתוח יקבלו את אותו קוד בלי לפרסם Release. הענף הישן `dev` משמש את Netlify ואינו ערוץ לעדכון אפליקציית שולחן העבודה.
+- המאגר פרטי: https://github.com/ofeketz99-sketch/Tali. `main` הוא הענף היציב; משגר הפיתוח עוקב אחרי `desktop-dev` כדי ששני מחשבי הפיתוח יקבלו את אותו קוד בלי לפרסם Release. האתר ב־Netlify מתפרסם רק מהענף `production` (ראו "ענפים" למטה).
 - **בתחילת עבודה:** פתיחת Tali.exe מעדכנת checkout נקי של `desktop-dev`. לפני עריכה מהטרמינל עדיין בודקים `git status` ו־`git pull --ff-only`. המשתמש עורך לפעמים את `AGENTS.md` ו־`ROADMAP.md` ישירות ב־GitHub.
 - **אחרי כל שינוי שעובד:** `npm run check`, ואז `git add -A`, `git commit`, `git push`. ושינוי שנמסר באפליקציה מתפרסם גם כ־Release לאתר ההורדות (כלל חובה 1 בראש הקובץ).
 - **בדיקה אוטומטית (CI):** `.github/workflows/ci.yml` מריץ `npm ci` ו־`npm run check` על Windows בכל push ל־`main`, ל־`desktop-dev` ולענפי `feat/**`, `fix/**`, `ci/**`, ובכל Pull Request. ריצה אדומה ב־Actions אומרת שמשהו נשבר; היא לא מחליפה את `npm run check` המקומי לפני push.
@@ -79,8 +79,8 @@
 - **ענפים (מ־6.4, 12.11.2026):**
   - `main`: הענף היציב. ממנו נבנים ה־Release וה־EXE.
   - `desktop-dev`: ערוץ הפיתוח של Tali.exe בשני המחשבים. אחרי כל מיזוג ל־`main` מקדמים גם אותו (`git push origin main:desktop-dev`), כדי ששני הענפים לא יתפצלו שוב. ב־6.4 שני הענפים אוחדו: עד אז היו בהם 6.2 ו־6.3 שונים לגמרי.
-  - `dev`: הענף של Netlify (תצוגה מקדימה של `website/`). שינויי האתר ממנו מוזגו ל־`main` ב־6.4.
-  - **אפשר למחוק ב־GitHub** (כבר ב־`main`): `feat/home-soft-waves`, `feat/make-exe`, `feat/editor-control-and-updates`, `feat/home-loading-new-docs-tabs`, `DEV` (באותיות גדולות, כפילות ישנה של `dev`). מסשן Claude בענן אי אפשר למחוק ענפים.
+  - `production` (מ־23.12.2026): ממנו Netlify מפרסם את `taliwrite.netlify.app`, כולל TALI Mobile ב־`/app`. כל פרסום עולה 15 קרדיטים, ולכן דוחפים אליו רק כשהמשתמש מבקש לפרסם: `git fetch origin` ואז `git push origin origin/main:production`. push ל־`main` יוצר רק גרסת בדיקה ב־`main--taliwrite.netlify.app`. הענפים הישנים `dev` ו־`DEV` נמחקו (היו כבר ב־`main`).
+  - **אפשר למחוק ב־GitHub** (כבר ב־`main`): `feat/home-soft-waves`, `feat/make-exe`, `feat/editor-control-and-updates`, `feat/home-loading-new-docs-tabs`. מסשן Claude בענן אי אפשר למחוק ענפים.
   - `feature/title-only-notes-in-ghosts` (מסמכים שיש בהם רק כותרת, במסמכי רפאים ובמסך הבית) **לא מוזג**: הוא יצא מ־5.7, מסמן את עצמו 5.8 ומתנגש עם מסך הבית של 5.9–6.4. צריך rebase על `main`, מספר גרסה חדש ובדיקה ב־Electron לפני מיזוג.
 - כתובת המייל בשמירות היא הכתובת האנונימית של GitHub (`...@users.noreply.github.com`, מוגדרת ב־`git config` של המאגר). אין לשים כתובת מייל אמיתית: GitHub חוסם העלאה שחושפת מייל פרטי.
 - Git מותקן ב־`C:\Program Files\Git`. אם `git` לא מוכר בטרמינל, להשתמש בנתיב המלא `C:\Program Files\Git\cmd\git.exe`.
