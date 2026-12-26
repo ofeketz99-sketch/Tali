@@ -2,7 +2,7 @@
 //   all  - כל שורה נספרת: גם שורה ריקה, וגם השורות שתמונה חופשית תופסת (הרווח שהטקסט יורד מתחתיו, text-wrap.js)
 //   text - רק שורות שיש בהן טקסט
 // שורה היא שורה כפי שהיא נראית בדף (פסקה ארוכה שנשברת = כמה שורות), כמו מספור שורות בוורד.
-// תצוגה בלבד: הקובץ לא משתנה. בלי import, כדי שאפשר יהיה לבדוק את החלק הטהור (tests/line-numbers.test.mjs).
+// תצוגה בלבד: הקובץ לא משתנה. בלי import, כדי שאפשר יהיה לבדוק את החלק הטהור (tests/text-wrap.test.mjs).
 
 // מלבנים (getClientRects) ← שורות: מלבנים שחופפים לגובה ברובם הם אותה שורה.
 // rects: [{ top, bottom, text }]; text = האם יש בשורה טקסט. מחזיר שורות ממוינות.
@@ -115,9 +115,10 @@ export function createLineNumbers({ page, editorEl, mode, active, side }) {
       if (s.style.top !== y) s.style.top = y;
       if (s.style.height !== h) s.style.height = h;
       s.classList.toggle('blank', !line.text);
-      s.hidden = false;
     });
-    for (let i = numbered.length; i < pool.length; i++) pool[i].hidden = true;
+    // מספרים עודפים (המסמך התקצר, או מסמך קצר יותר) יורדים מהדף. עד 13.6 הם סומנו hidden, אבל display: flex של
+    // .ln גבר על זה, והם נשארו מתחת לסוף הטקסט
+    while (pool.length > numbered.length) pool.pop().remove();
   }
 
   const schedule = () => { if (!frame) frame = requestAnimationFrame(draw); };
