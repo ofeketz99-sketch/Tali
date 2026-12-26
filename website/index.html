@@ -37,7 +37,7 @@
           </svg>
           <span>הורדה ל־Windows</span>
         </a>
-        <p class="download-meta">גרסה <bdi dir="ltr"><!-- VERSION:START -->13.6<!-- VERSION:END --></bdi></p>
+        <p class="download-meta">גרסה <bdi dir="ltr"><!-- VERSION:START -->13.7<!-- VERSION:END --></bdi></p>
 
         <!-- TALI Mobile היא אפליקציית רשת (PWA) בכתובת /app, ש־Netlify בונה (netlify.toml). אין קובץ להורדה לטלפון. -->
         <a class="mobile-button" href="app/">
@@ -60,6 +60,17 @@
       <!-- NOTES:START -->
       <article class="note">
         <header>
+          <span class="ver">13.7</span>
+          <h3>מספרי שורות לא נשארים אחרי סוף הטקסט</h3>
+          <time datetime="2026-12-26">26.12.2026</time>
+        </header>
+        <ul>
+          <li><strong>הבאג:</strong> כשמסמך התקצר, או כשעברו ממסמך ארוך לקצר, מספרי השורות של המסמך הארוך נשארו על המסך: מתחת לטקסט, מתחת לדף, ולפעמים אחד על השני.</li>
+          <li><strong>התיקון:</strong> מספרים שאין להם שורה יורדים מהדף (<code>line-numbers.js</code>).</li>
+        </ul>
+      </article>
+      <article class="note">
+        <header>
           <span class="ver">13.6</span>
           <h3>סמל חדש מזכוכית</h3>
           <time datetime="2026-12-23">23.12.2026</time>
@@ -80,17 +91,6 @@
           <li><strong>התיקון: התמונה תופסת שורות.</strong> גוש טקסט (פסקה, כותרת, רשימה) שהיה נופל מאחורי תמונה חופשית יורד אל מתחתיה, כמו "מעל ומתחת לטקסט" בוורד.</li>
           <li><strong>תצוגה בלבד:</strong> הרווח הוא Decoration בעורך (<code>wrap-spacers.js</code>), לא שורות ריקות בקובץ.</li>
           <li><strong>הגדרות ← כתיבה ודף ← "תמונות על הדף":</strong> "הטקסט ממשיך מתחתיה" (ברירת המחדל) או "התמונה מכסה את הטקסט" (כמו עד 13.4), ו"רווח בין התמונה לטקסט" (0–40px, ברירת מחדל 8).</li>
-        </ul>
-      </article>
-      <article class="note">
-        <header>
-          <span class="ver">13.4</span>
-          <h3>הגרף מתסדר מחדש כשמשנים את הכוחות</h3>
-          <time datetime="2026-12-09">09.12.2026</time>
-        </header>
-        <ul>
-          <li><strong>גרף הקישורים:</strong> שינוי סליידר בלוח "כוחות ותצוגה" (דחייה, אורך קישור, כוח קישור, משיכה למרכז) וגם "ברירת מחדל" מסדרים עכשיו את המפה מחדש לפי הכוחות החדשים, עד 120…</li>
-          <li>ריחוף על נקודה או לחיצה באמצע הסידור עוצרים אותו מיד, ומה שנראה באותו רגע נשמר כמפה (<code>freezeLayout</code> ← <code>finishLayout</code>), בלי להזיז את המצלמה.</li>
         </ul>
       </article>
       <!-- NOTES:END -->
